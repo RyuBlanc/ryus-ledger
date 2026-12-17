@@ -44,7 +44,7 @@ The earlier authoring environment recorded Android SDK repository and Maven depe
 
 The current repository tree contains:
 
-- `app/release/app-release.apk` — 4,488,168 bytes; SHA-256 `82c91567101738cba47e7d339985c98d6e2faa7bad7d1d05d02cd949b119c0e9`.
+- `app/release/app-release.apk` — 4,488,168 bytes; SHA-256 `82ac8c5c8f09efb55c5e1815e1fc283282ab349f3c2edfacb0463508db9aa94d`.
 - `app/release/output-metadata.json` — identifies an APK release variant with application ID `local.ryusledger.android`, version code `2`, version name `5.2.0` and minimum SDK `26`.
 
 The presence of this committed file does not contradict the earlier statement that no APK was generated in the authoring environment: that statement describes that environment’s build attempt. The committed APK’s actual build source, build environment, signer and provenance are not established. See [RELEASE_PROVENANCE.md](RELEASE_PROVENANCE.md).
