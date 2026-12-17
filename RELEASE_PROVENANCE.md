@@ -23,6 +23,17 @@
 
 The Git blob object ID above is Git object metadata, not a SHA-256 checksum. The SHA-256 shown here was calculated from the APK binary content retrieved from the repository; recompute it from a local copy before relying on a transferred artifact.
 
+## Gradle wrapper integrity
+
+| Item | Observed value |
+|---|---|
+| Wrapper JAR path | `gradle/wrapper/gradle-wrapper.jar` |
+| Wrapper JAR Git blob object ID | `a4b76b9530d66f5e68d973ea569d8e19de379189` |
+| Wrapper JAR SHA-256 | `2db75c40782f5e8ba1fc278a5574bab070adccb2d21ca5a6e5ed840888448046` |
+| Official reference | Gradle 8.11.1 wrapper JAR checksum at [Gradle release checksums](https://gradle.org/release-checksums/) |
+
+The checked-in wrapper JAR was replaced on the reconciliation branch with the JAR from the Gradle `v8.11.1` source tag. The computed SHA-256 matches Gradle’s published wrapper-JAR checksum. The wrapper distribution URL and `distributionSha256Sum` are also pinned to the official Gradle 8.11.1 binary-only distribution checksum.
+
 ## What is not established
 
 The current repository evidence does not establish:
@@ -56,7 +67,7 @@ The source project is configured to use:
 | Component | Pinned value |
 |---|---|
 | Android Gradle Plugin | 8.9.2 |
-| Gradle wrapper | 8.11.1 |
+| Gradle wrapper | 8.11.1 (distribution checksum pinned; wrapper JAR checksum verified) |
 | Gradle runtime JDK | 17 |
 | Java source/target compatibility | 17 |
 | Compile SDK | 35 |
