@@ -24,7 +24,8 @@ if (-not $html.Contains('class="compact"')) { throw 'Unexpected body markup. Mob
 $html = $html.Replace('<script src="app.js" defer></script>', '<script src="android-bridge.js" defer></script><script src="app.js" defer></script>')
 if (-not $html.Contains('android-bridge.js')) { throw 'Unexpected script markup. Bridge was not inserted.' }
 foreach ($pair in @(
- @('Desktop preview 5.0', 'Android preview 5.1'),
+ @('Desktop preview 5.0', 'Android preview 5.2.0'),
+ @('Desktop preview 5.1', 'Android preview 5.2.0'),
  @('Desktop preview', 'Android preview'),
  @('desktop account data', 'Android account data'),
  @('Offline desktop account', 'Offline Android account'),
