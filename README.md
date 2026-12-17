@@ -57,7 +57,7 @@ From the repository root, run:
 .\BUILD_APK.cmd
 ```
 
-The helper invokes the checked-in `gradlew.bat` wrapper. The wrapper pins Gradle 8.11.1 and verifies the distribution SHA-256 before use. The build runs `assembleDebug` and copies the result to:
+The helper invokes the checked-in `gradlew.bat` wrapper. The wrapper pins Gradle 8.11.1 and verifies the distribution SHA-256 before use. The checked-in wrapper JAR was replaced with the official Gradle 8.11.1 wrapper JAR and its SHA-256 was checked against Gradle’s published checksum. The build runs `assembleDebug` and copies the result to:
 
 ```text
 dist/Ryus-Ledger-Mobile-Preview.apk
