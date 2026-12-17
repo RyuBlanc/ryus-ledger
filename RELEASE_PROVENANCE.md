@@ -13,7 +13,7 @@
 | Repository path | `app/release/app-release.apk` |
 | File size | 4,488,168 bytes |
 | Git blob object ID | `945965e1d1ec8d1d7749d00880cae3a66351850b` |
-| APK SHA-256 | `82c91567101738cba47e7d339985c98d6e2faa7bad7d1d05d02cd949b119c0e9` |
+| APK SHA-256 | `82ac8c5c8f09efb55c5e1815e1fc283282ab349f3c2edfacb0463508db9aa94d` |
 | Metadata path | `app/release/output-metadata.json` |
 | Metadata variant | `release` |
 | Application ID | `local.ryusledger.android` |
