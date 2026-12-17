@@ -2,7 +2,7 @@
 
 Ryu’s Ledger is a local-first personal finance application with an Android native storage and security layer and a bundled HTML/JavaScript interface.
 
-> **Release status:** The source and Android project are committed. The repository also contains an APK labelled as a 5.2.0 release output, but its signing identity and build provenance have not been established. The Android build, device acceptance tests and security review are not recorded as complete. Do not treat the committed APK as a verified production release.
+> **Release status:** The source and Android project are committed. The repository also contains an APK labelled as a 5.2.0 release output. The user-supplied current APK was compared with the repository artifact on 2026-12-17 and is byte-for-byte identical (SHA-256 `82ac8c5c8f09efb55c5e1815e1fc283282ab349f3c2edfacb0463508db9aa94d`). Its signing identity, cryptographic signature verification and build provenance have not been established. The Android build, device acceptance tests and security review are not recorded as complete. Do not treat the committed APK as a verified production release.
 
 ## Current source configuration
 
