@@ -13,6 +13,7 @@
 | Repository path | `app/release/app-release.apk` |
 | File size | 4,488,168 bytes |
 | Git blob object ID | `945965e1d1ec8d1d7749d00880cae3a66351850b` |
+| APK SHA-256 | `82c91567101738cba47e7d339985c98d6e2faa7bad7d1d05d02cd949b119c0e9` |
 | Metadata path | `app/release/output-metadata.json` |
 | Metadata variant | `release` |
 | Application ID | `local.ryusledger.android` |
@@ -20,7 +21,7 @@
 | Version name | `5.2.0` |
 | Minimum SDK in metadata | `26` |
 
-The Git blob object ID above is Git object metadata. It is **not** an APK SHA-256 checksum and must not be used as a substitute for one.
+The Git blob object ID above is Git object metadata, not a SHA-256 checksum. The SHA-256 shown here was calculated from the APK binary content retrieved from the repository; recompute it from a local copy before relying on a transferred artifact.
 
 ## What is not established
 
