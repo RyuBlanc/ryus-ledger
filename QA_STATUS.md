@@ -15,6 +15,14 @@ The existing QA record reports the following results:
 
 These are historical recorded results; they were not rerun as part of the documentation-only reconciliation.
 
+## Build-tool integrity checks completed in this reconciliation
+
+- **PASS:** The Gradle 8.11.1 binary distribution checksum configured in `gradle-wrapper.properties` matches Gradle’s published SHA-256.
+- **PASS:** The checked-in `gradle-wrapper.jar` was replaced with the official Gradle 8.11.1 wrapper JAR; its SHA-256 matches Gradle’s published wrapper-JAR checksum.
+- **PASS:** Android Gradle Plugin 8.9.2, Gradle 8.11.1 and the JDK 17 daemon requirement are aligned in the checked-in configuration.
+
+These checks validate build-tool identity and configuration only. They do not prove that the Android project compiles or that the app passes device/security acceptance.
+
 ## Not run / not established
 
 - Android Gradle compilation and dependency resolution.
@@ -46,7 +54,7 @@ The presence of this committed file does not contradict the earlier statement th
 The checked-in project is aligned to one intended build baseline:
 
 - Android Gradle Plugin: 8.9.2.
-- Gradle wrapper: 8.11.1, with distribution SHA-256 pinned.
+- Gradle wrapper: 8.11.1; official wrapper JAR and binary distribution checksums verified/pinned.
 - Gradle runtime JDK: 17.
 - Java source/target compatibility: 17.
 - Compile / target SDK: 35.
