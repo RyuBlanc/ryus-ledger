@@ -20,7 +20,7 @@ Ryu’s Ledger is a local-first personal finance application with an Android nat
 | Minimum SDK | 26 (Android 8.0) |
 | Required SDK Build-Tools | 35.0.0 |
 
-The Android Gradle Plugin 8.9 line requires Gradle 8.11.1 or later. This project pins 8.11.1 so Android Studio and the Windows helper use the same Gradle distribution. See the [Android Gradle Plugin compatibility table](https://developer.android.com/build/releases/about-agp).
+The Android Gradle Plugin 8.9 line requires at least Gradle 8.11.1. This project pins 8.11.1 so Android Studio and the Windows helper use the same intended Gradle distribution; do not substitute a different Gradle major version without checking compatibility. See the [Android Gradle Plugin compatibility table](https://developer.android.com/build/releases/about-agp).
 
 ## Repository contents
 
