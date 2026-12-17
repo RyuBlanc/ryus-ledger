@@ -23,6 +23,15 @@ These are historical recorded results; they were not rerun as part of the docume
 
 These checks validate build-tool identity and configuration only. They do not prove that the Android project compiles or that the app passes device/security acceptance.
 
+## APK identity and certificate inspection completed on 2026-12-17
+
+- **PASS:** The user-supplied `Ryu’s Ledger.apk` was hashed and its Git blob object ID calculated.
+- **PASS:** Both values exactly match the repository APK record: file size 4,488,168 bytes; SHA-256 `82ac8c5c8f09efb55c5e1815e1fc283282ab349f3c2edfacb0463508db9aa94d`; Git blob object ID `945965e1d1ec8d1d7749d00880cae3a66351850b`.
+- **PASS:** APK structure inspection found an APK Signature Scheme v2 signing block and extracted the embedded signer certificate SHA-256 fingerprint `096a83dcd19806dedddcd06f6168c2dd55e649d6c30072e1fbda4828d9b9a992`.
+- **OBSERVED:** APK-embedded build metadata reports Android Gradle Plugin 8.9.2; APK-embedded VCS metadata reports `NO_SUPPORTED_VCS_FOUND`.
+
+The two APK hashes establish that the upload is byte-for-byte the same artifact already committed. No new APK binary or application version was introduced. Certificate extraction is not signature verification; `apksigner verify` was not run. Signer ownership and release authorization remain unestablished.
+
 ## Not run / not established
 
 - Android Gradle compilation and dependency resolution.
@@ -35,7 +44,7 @@ These checks validate build-tool identity and configuration only. They do not pr
 - Biometric/device-credential behaviour across supported Android versions.
 - File picker cancellation, interruption and lifecycle behaviour on devices.
 - Large ledger/import/export memory and performance testing.
-- APK signature, signer-certificate identity and reproducible build provenance.
+- Cryptographic APK signature verification, signer-key ownership and reproducible build provenance.
 - Independent security audit.
 
 The earlier authoring environment recorded Android SDK repository and Maven dependency downloads failing with sandbox-policy HTTP 403 responses. That explains why its Android build was blocked; it is not evidence that a build will fail on a properly configured Windows machine.
@@ -45,9 +54,9 @@ The earlier authoring environment recorded Android SDK repository and Maven depe
 The current repository tree contains:
 
 - `app/release/app-release.apk` — 4,488,168 bytes; SHA-256 `82ac8c5c8f09efb55c5e1815e1fc283282ab349f3c2edfacb0463508db9aa94d`.
-- `app/release/output-metadata.json` — identifies an APK release variant with application ID `local.ryusledger.android`, version code `2`, version name `5.2.0` and minimum SDK `26`.
+- `app/release/output-metadata.json` — associates the APK with release variant, application ID `local.ryusledger.android`, version code `2`, version name `5.2.0` and minimum SDK `26`.
 
-The presence of this committed file does not contradict the earlier statement that no APK was generated in the authoring environment: that statement describes that environment’s build attempt. The committed APK’s actual build source, build environment, signer and provenance are not established. See [RELEASE_PROVENANCE.md](RELEASE_PROVENANCE.md).
+The user-supplied current file matches this repository APK byte-for-byte. The presence of this committed file does not contradict the earlier statement that no APK was generated in the authoring environment: that statement describes that environment’s build attempt. The committed APK’s actual source commit, build environment, verified signature and signer ownership remain unestablished. See [RELEASE_PROVENANCE.md](RELEASE_PROVENANCE.md).
 
 ## Build configuration after reconciliation
 
