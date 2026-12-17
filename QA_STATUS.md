@@ -1,10 +1,70 @@
-# Verification status
+# Verification status — Ryu’s Ledger Android 5.2.0
 
-- PASS: Java source syntax parsed with JDK 17 compiler API, UTF-8. This is parsing only, not Android dependency/type checking.
-- PASS: JavaScript bridge syntax and standalone mock tests: mobile default, frozen API, login dispatch, native error propagation, export byte encoding, cancellation and invalid export rejection.
-- PASS: AndroidManifest.xml parsed as XML.
-- PASS: ZIP integrity and expected source-file inventory checked.
-- NOT RUN: Android compilation, dependency resolution, cryptographic interoperability, Windows preparation/build scripts, full imported UI, emulator and phone tests.
-- BLOCKED: Android SDK repository and Maven downloads returned sandbox-policy HTTP 403 responses. No APK was generated.
+**Status:** Source-level checks are recorded, but Android build, device acceptance and security verification are not complete.
 
-This is an adaptation kit. The existing ui/index.html and ui/app.js must be imported locally with PREPARE_ANDROID.cmd. Do not treat this kit as a finished or security-audited app.
+This file distinguishes checks reported by the earlier authoring run from work performed during the release-documentation reconciliation. The documentation reconciliation did not compile the app or run it on an emulator or phone.
+
+## Previously recorded checks
+
+The existing QA record reports the following results:
+
+- **PASS (previously recorded):** Java source syntax parsed with the JDK 17 compiler API, UTF-8. This is syntax parsing only, not Android dependency resolution or native type-checking.
+- **PASS (previously recorded):** JavaScript bridge syntax and standalone mock tests covering mobile default, frozen API, login dispatch, native error propagation, export byte encoding, cancellation and invalid export rejection.
+- **PASS (previously recorded):** AndroidManifest.xml parsed as XML.
+- **PASS (previously recorded):** ZIP integrity and expected source-file inventory checked.
+
+These are historical recorded results; they were not rerun as part of the documentation-only reconciliation.
+
+## Not run / not established
+
+- Android Gradle compilation and dependency resolution.
+- Native Android type-checking.
+- Cryptographic interoperability with the supplied desktop vault.
+- Windows preparation and build helper execution.
+- Full UI integration and accounting acceptance on Android.
+- Emulator testing.
+- Physical phone testing.
+- Biometric/device-credential behaviour across supported Android versions.
+- File picker cancellation, interruption and lifecycle behaviour on devices.
+- Large ledger/import/export memory and performance testing.
+- APK signature, signer-certificate identity and reproducible build provenance.
+- Independent security audit.
+
+The earlier authoring environment recorded Android SDK repository and Maven dependency downloads failing with sandbox-policy HTTP 403 responses. That explains why its Android build was blocked; it is not evidence that a build will fail on a properly configured Windows machine.
+
+## Repository APK inventory
+
+The current repository tree contains:
+
+- `app/release/app-release.apk` — 4,488,168 bytes.
+- `app/release/output-metadata.json` — identifies an APK release variant with application ID `local.ryusledger.android`, version code `2`, version name `5.2.0` and minimum SDK `26`.
+
+The presence of this committed file does not contradict the earlier statement that no APK was generated in the authoring environment: that statement describes that environment’s build attempt. The committed APK’s actual build source, build environment, signer and provenance are not established. See [RELEASE_PROVENANCE.md](RELEASE_PROVENANCE.md).
+
+## Build configuration after reconciliation
+
+The checked-in project is aligned to one intended build baseline:
+
+- Android Gradle Plugin: 8.9.2.
+- Gradle wrapper: 8.11.1, with distribution SHA-256 pinned.
+- Gradle runtime JDK: 17.
+- Java source/target compatibility: 17.
+- Compile / target SDK: 35.
+- Minimum SDK: 26.
+- Android SDK Build-Tools: 35.0.0.
+
+The Windows helper uses the checked-in Gradle wrapper and builds **debug** output only. A successful build must be recorded separately from device acceptance. It must not be reported as production release approval.
+
+## Required acceptance before real financial data
+
+1. Create a disposable account and save its recovery key.
+2. Test registration, password login, lock, sign-out, password change, password recovery and recovery-key rotation.
+3. Record income, opening balance, saving, spending, goals, budgets, lending, borrowing and linked principal repayments.
+4. Verify cash, reserved savings, receivables, payables, goal progress and budget totals; test invalid records and dependent edit/delete cases.
+5. Close/reopen, test idle/background locking, and test quick unlock with device credentials and biometrics where available.
+6. Export/restore JSON and inspect every Excel sheet.
+7. Export/import the encrypted account on a separate installation with disposable data.
+8. Test picker success/cancellation, offline launch, orientation and large ledger/import/export workloads.
+9. Capture build logs, device/OS details, test results, APK SHA-256, APK signing certificate details and the exact source commit used.
+
+Do not overwrite the only copy of a real account or backup during testing.
