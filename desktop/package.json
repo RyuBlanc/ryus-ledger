@@ -1,0 +1,26 @@
+{
+  "name": "ryus-ledger",
+  "productName": "Ryus Ledger",
+  "version": "5.3.0",
+  "description": "Ryu's Ledger for PC",
+  "author": "RyuBlanc",
+  "main": "main.js",
+  "scripts": {
+    "prepare-ui": "node prepare.js",
+    "start": "node prepare.js && electron .",
+    "dist": "node prepare.js && electron-builder --win portable nsis --publish never",
+    "test": "node prepare.js && node test/e2e.js"
+  },
+  "devDependencies": {
+    "electron": "^45.0.0",
+    "electron-builder": "^26.0.0",
+    "playwright": "^1.55.0"
+  },
+  "build": {
+    "appId": "local.ryusledger.desktop",
+    "files": ["main.js", "preload.js", "vault.js", "sync.js", "ui/**"],
+    "win": {"artifactName": "Ryus-Ledger-${version}-${target}.${ext}"},
+    "nsis": {"oneClick": false, "allowToChangeInstallationDirectory": true, "artifactName": "Ryus-Ledger-${version}-setup.${ext}"},
+    "portable": {"artifactName": "Ryus-Ledger-${version}-portable.${ext}"}
+  }
+}

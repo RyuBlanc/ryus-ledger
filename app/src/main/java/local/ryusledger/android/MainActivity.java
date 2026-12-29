@@ -63,6 +63,7 @@ public final class MainActivity extends FragmentActivity {
     private static final int REQUEST_SAVE_FILE = 101;
     private static final int REQUEST_IMPORT_ACCOUNT = 102;
     private static final int REQUEST_WEB_FILE = 103;
+    private static final int REQUEST_MERGE = 104;
 
     private static final int AUTHENTICATORS =
             BiometricManager.Authenticators.BIOMETRIC_STRONG
@@ -70,6 +71,9 @@ public final class MainActivity extends FragmentActivity {
 
     private WebView web;
     private Vault vault;
+    private Sync sync;
+    private final ExecutorService network =
+            Executors.newCachedThreadPool();
     private QuickUnlockStore quickUnlockStore;
 
     private final ExecutorService worker =
@@ -111,6 +115,8 @@ public final class MainActivity extends FragmentActivity {
 
         quickUnlockStore =
                 new QuickUnlockStore(this);
+
+        sync = new Sync(vault);
 
         setupWebView();
 
@@ -946,6 +952,8 @@ public final class MainActivity extends FragmentActivity {
         vault.lock();
 
         worker.shutdown();
+        sync.stop();
+        network.shutdown();
 
         if (upload != null) {
             upload.onReceiveValue(null);
@@ -1011,6 +1019,23 @@ public final class MainActivity extends FragmentActivity {
                                 id
                         )
                 );
+                return;
+            }
+
+            /*
+             * Network waits run apart from the vault worker so saving
+             * still works while a sync is pending.
+             */
+            if ("syncWait".equals(method)
+                    || "syncConnect".equals(method)
+                    || "syncReply".equals(method)) {
+                network.execute(() -> runSync(id, method, raw));
+                return;
+            }
+
+            if ("syncStop".equals(method)) {
+                sync.stop();
+                reply(id, true, null);
                 return;
             }
 
@@ -1150,9 +1175,19 @@ public final class MainActivity extends FragmentActivity {
                                     return;
                                 }
 
+                                case "syncInfo":
+                                    output = new org.json.JSONArray(Sync.addresses());
+                                    break;
+
+                                case "mergeBackup":
+                                    handler.post(
+                                            () -> importPicker(id, REQUEST_MERGE)
+                                    );
+                                    return;
+
                                 case "importAccount":
                                     handler.post(
-                                            () -> importPicker(id)
+                                            () -> importPicker(id, REQUEST_IMPORT_ACCOUNT)
                                     );
                                     return;
 
@@ -1237,7 +1272,32 @@ public final class MainActivity extends FragmentActivity {
         }
     }
 
-    private void importPicker(String id) {
+    private void runSync(String id, String method, String raw) {
+        try {
+            JSONObject arguments = new JSONObject(raw);
+            Object output;
+
+            if ("syncWait".equals(method)) {
+                JSONObject received = sync.await(5 * 60 * 1000);
+                output = received == null ? Boolean.FALSE : received;
+            } else if ("syncReply".equals(method)) {
+                sync.reply(arguments.getJSONObject("data"));
+                output = true;
+            } else {
+                output = sync.connect(
+                        arguments.getString("address"),
+                        arguments.getJSONObject("data")
+                );
+            }
+
+            reply(id, output, null);
+
+        } catch (Exception error) {
+            reply(id, null, safeMessage(error));
+        }
+    }
+
+    private void importPicker(String id, int requestCode) {
         if (picker) {
             reply(
                     id,
@@ -1262,7 +1322,7 @@ public final class MainActivity extends FragmentActivity {
 
             startActivityForResult(
                     intent,
-                    REQUEST_IMPORT_ACCOUNT
+                    requestCode
             );
 
         } catch (Exception error) {
@@ -1325,8 +1385,8 @@ public final class MainActivity extends FragmentActivity {
         }
 
         if (requestCode != REQUEST_SAVE_FILE
-                && requestCode
-                != REQUEST_IMPORT_ACCOUNT) {
+                && requestCode != REQUEST_IMPORT_ACCOUNT
+                && requestCode != REQUEST_MERGE) {
             return;
         }
 
@@ -1402,7 +1462,9 @@ public final class MainActivity extends FragmentActivity {
                                 try {
                                     reply(
                                             id,
-                                            vault.restore(raw),
+                                            requestCode == REQUEST_MERGE
+                                                    ? vault.mergeSource(raw)
+                                                    : vault.restore(raw),
                                             null
                                     );
                                 } finally {

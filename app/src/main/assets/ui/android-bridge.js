@@ -58,7 +58,10 @@
             const longOperation = [
                 'saveFile',
                 'encryptedBackup',
-                'importAccount'
+                'importAccount',
+                'mergeBackup',
+                'syncWait',
+                'syncConnect'
             ].includes(method);
 
             const timeout = window.setTimeout(() => {
@@ -307,6 +310,14 @@
             call('importAccount'),
 
         saveFile,
+
+        /* Sync: native code only encrypts and moves data; merging happens in merge.js. */
+        mergeBackup: () => call('mergeBackup'),
+        syncInfo: () => call('syncInfo'),
+        syncWait: () => call('syncWait'),
+        syncReply: argumentsObject => call('syncReply', argumentsObject),
+        syncConnect: argumentsObject => call('syncConnect', argumentsObject),
+        syncStop: () => call('syncStop'),
 
         touch: () =>
             call('touch').catch(() => undefined),

@@ -2,6 +2,9 @@
 
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+ <!-- Direct device-to-device sync on the local network only -->
+ <uses-permission android:name="android.permission.INTERNET" />
+
  <!-- Fingerprint, supported face authentication and device authentication -->
  <uses-permission android:name="android.permission.USE_BIOMETRIC" />
 
@@ -19,7 +22,7 @@
      android:allowBackup="false"
      android:fullBackupContent="false"
      android:usesCleartextTraffic="false"
-     android:label="Ryu’s Ledger"
+     android:label="${appLabel}"
      android:theme="@style/Theme.RyusLedger"
      android:icon="@mipmap/ic_launcher"
      android:roundIcon="@mipmap/ic_launcher_round">

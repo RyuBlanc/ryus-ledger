@@ -487,7 +487,7 @@ final class Vault {
           destination + ".bak"
   ).exists())) {
    throw new Exception(
-           "This local account already exists."
+           "This account is already on this device. Sign in, then use Sync, then Merge an encrypted backup."
    );
   }
 
@@ -1085,6 +1085,51 @@ final class Vault {
           "email",
           accountEmail
   );
+ }
+
+ /*
+  * SYNC SUPPORT
+  */
+
+ /** Decrypts another copy of the signed-in account's backup so it can be merged. */
+ synchronized JSONObject mergeSource(byte[] raw) throws Exception {
+  require();
+
+  if (raw == null || raw.length > 25_000_000) {
+   throw new Exception("Backup too large.");
+  }
+
+  JSONObject vault = new JSONObject(text(raw));
+  check(vault, email(vault.getString("email")));
+
+  if (!vault.getString("id").equals(session.getString("id"))) {
+   throw new Exception("This backup belongs to a different account.");
+  }
+
+  return new JSONObject().put("data", data(vault, master));
+ }
+
+ /** Encrypts a ledger for another device holding the same account. */
+ synchronized JSONObject syncSeal(JSONObject ledgerData) throws Exception {
+  require();
+  String id = session.getString("id");
+
+  return new JSONObject()
+          .put("schema", "ryu-sync-v1")
+          .put("id", id)
+          .put("ledger", seal(master, bytes(ledger(ledgerData).toString()), id + ":sync"));
+ }
+
+ synchronized JSONObject syncOpen(JSONObject message) throws Exception {
+  require();
+  String id = session.getString("id");
+
+  if (!"ryu-sync-v1".equals(message.optString("schema")) || !id.equals(message.optString("id"))) {
+   throw new Exception("The other device is signed in to a different account.");
+  }
+
+  byte[] plain = open(master, message.getJSONObject("ledger"), id + ":sync");
+  return new JSONObject().put("data", ledger(new JSONObject(text(plain))));
  }
 
  /*

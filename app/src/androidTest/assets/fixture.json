@@ -1,0 +1,29 @@
+{
+  "schema": "ryu-encrypted-vault-v1",
+  "id": "09952138-e6af-4e5e-a7f4-673b043007f2",
+  "email": "test@example.invalid",
+  "name": "Test",
+  "revision": "cafa79cd-4dfa-4bda-8a9d-62526a6384c8",
+  "createdAt": "2026-12-29T10:35:51.106Z",
+  "password": {
+    "salt": "f1b4f29547949bcfdcee0df7bcedf765",
+    "box": {
+      "iv": "f595de00742efcff4b456024",
+      "tag": "f46b3e6716027cb164ed771b0a7c56be",
+      "data": "kLbghhc/Eh2sYe7uw39vhR9pgVDWK7nPBws5QacNaaQ="
+    }
+  },
+  "recovery": {
+    "salt": "7eec73d75f4b701b93594fded117bb5e",
+    "box": {
+      "iv": "0e86e7d36327d91d9eea2b86",
+      "tag": "3cd1d0abc778809861984c70277e749d",
+      "data": "n38xPEVV5KZJ2Bmxp6v5oqb6meCuRHzzJSCb5JL4xlw="
+    }
+  },
+  "ledger": {
+    "iv": "9fdd938e700727c542d770c0",
+    "tag": "f20a500bf339b2eedf4b4bb8a5fa2b34",
+    "data": "jGTZoRtgJghvrt6jf8ri9eo/3AppPjEo0TEhQjFH+1vKtv9ExFc9tuWnIvYZTrr3OryseQ334jfnpHx7FLrMgMy+B8Z8sPNuJodCkYAIy227ySYe4R+DiuXaaxvkYBZP2U97lCXCTiSGLnyDAtocsH1LvxuHXP+Qd6YtQW+CWupOMqc94oFiwTRAFR5oDoVDzaUIrtqPPmB2pKRpMUIk1jhdJ6HgKSmPdztqDdc8hLW99nNf9wa2ZTFOL0Xv7klL6FyKCZHKhjedxPiIPd3n7c/Bri3QLxjON92vnV+VO6ImXzzyM5spAzuagQpgcwYEvrAplwbYmD4WbA4XQs7MCmMuEP6FS3vjs5KU7vj08MpErGFiN52aeEFZ2CCel15Lb5q4wf49Sx3fOYA/uwmgeWUC6+hnPWya8rgAUJYsi3mYFedCIvI6tz8CoUDs9qXBD7q3bVvI9U7CB2jrk82sBmNBMTbahADtUSnqlKj9bSbmC976+7C8fDHMTc/yiUUiWMH7BflNw49vMkHoUXeUpIghQF7cxr7wgf3HO6pnghPEsvIKH2uGDdk35Gkxy+FGsxu5JiJajKTyspA8skva9oh6e72OdV0aaccFL5/llQc7KE1ftdHOdcLYOjQQjrKY4iNI0QY="
+  }
+}
