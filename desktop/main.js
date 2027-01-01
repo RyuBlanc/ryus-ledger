@@ -1,9 +1,9 @@
 'use strict';
-const {app, BrowserWindow, dialog, ipcMain, powerMonitor, Menu, session} = require('electron');
+const {app, BrowserWindow, dialog, ipcMain, powerMonitor, Menu, session, shell} = require('electron');
 const fs = require('fs'), path = require('path');
 const {Vault} = require('./vault'), {Sync} = require('./sync');
 
-let win, vault, sync;
+let win, vault, sync, selected = '';
 
 const readPicked = async () => {
     const r = await dialog.showOpenDialog(win, {properties: ['openFile'], filters: [{name: 'Encrypted account', extensions: ['json']}]});
@@ -13,19 +13,25 @@ const readPicked = async () => {
 };
 const writePicked = async (name, bytes) => {
     const r = await dialog.showSaveDialog(win, {defaultPath: name});
-    if (r.canceled || !r.filePath) return false;
+    if (r.canceled || !r.filePath) return '';
     fs.writeFileSync(r.filePath, bytes);
-    return true;
+    return r.filePath;
 };
+const opened = result => { selected = result.email; return result; };
 
 const actions = {
-    register: a => vault.register(a), login: a => vault.login(a), recover: a => vault.recover(a),
+    register: a => opened(vault.register(a)), login: a => opened(vault.login(a)), recover: a => vault.recover(a),
     change: a => vault.change(a), rotate: a => vault.rotate(a), save: a => vault.save(a),
     lock: () => { sync.stop(); vault.lock(); return true; },
-    encryptedBackup: () => writePicked('Ryus_Ledger_Encrypted_Account.json', vault.backup()),
+    encryptedBackup: async () => Boolean(await writePicked('Ryus_Ledger_Encrypted_Account.json', vault.backup())),
+    /* A PC has no share sheet: save the locked file and show it in its folder. */
+    shareBackup: async () => { const file = await writePicked('Ryus_Ledger_Encrypted_Account.json', vault.backup()); if (file) shell.showItemInFolder(file); return Boolean(file); },
+    listAccounts: () => ({accounts: vault.list().map(a => ({...a, quick: false})), selected}),
+    switchAccount: a => { actions.lock(); selected = String(a?.email ?? '').slice(0, 254); return true; },
+    firstRun: () => { const mark = path.join(app.getPath('userData'), 'guide-shown'); if (fs.existsSync(mark)) return false; fs.writeFileSync(mark, '1'); return true; },
     importAccount: async () => { const t = await readPicked(); return t === null ? false : vault.restore(t); },
     mergeBackup: async () => { const t = await readPicked(); return t === null ? false : vault.mergeSource(t); },
-    saveFile: a => writePicked(String(a.name).replace(/[^A-Za-z0-9._-]/g, '_'), Buffer.from(a.bytes)),
+    saveFile: async a => Boolean(await writePicked(String(a.name).replace(/[^A-Za-z0-9._-]/g, '_'), Buffer.from(a.bytes))),
     syncInfo: () => Sync.addresses(), syncWait: () => sync.wait(), syncReply: a => sync.reply(a.data),
     syncConnect: a => sync.connect(a.address, a.data), syncStop: () => { sync.stop(); return true; }
 };
@@ -45,7 +51,8 @@ else app.whenReady().then(() => {
     win = new BrowserWindow({width: 1280, height: 860, backgroundColor: '#0b101b', title: 'Ryu’s Ledger',
         webPreferences: {preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false}});
     win.webContents.setWindowOpenHandler(() => ({action: 'deny'}));
-    win.webContents.on('will-navigate', e => e.preventDefault());
+    /* Reloading the same screen is how Sign out and account switching clear it; nothing else may load. */
+    win.webContents.on('will-navigate', (e, url) => { if (url !== win.webContents.getURL()) e.preventDefault(); });
     win.loadFile(path.join(__dirname, 'ui', 'index.html'));
 
     /* Lock on screen lock, sleep or 15 idle minutes. */

@@ -1,5 +1,15 @@
 # Ryu's Ledger 5.3.0
 
+## 5.4.0: new screens and more than one account
+
+- Phone: bottom bar (Home, History, Add, Accounts, More). Wide windows: side menu.
+- Add: amount, category buttons, Save. Extra fields are under "More details".
+- Feature guide: the "?" button.
+- Several accounts on one device: Account & sharing, then "Add another account" or "Switch". The sign-in screen lists the account names and login labels on the device.
+- Share the encrypted account file (on a PC it is saved and shown in its folder).
+- Android quick unlock is turned on separately for each account.
+- Fixed: Sign out on the PC app now clears the screen. Cancelling the unlock prompt no longer leaves a blank screen.
+
 ## Moving from 5.2.0 without losing data
 1. In the old app: Account → Save encrypted account backup.
 2. Install the new APK. It installs beside the old app (named "Ryu Ledger 5.3"), so the old one is untouched.

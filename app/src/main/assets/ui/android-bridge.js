@@ -345,8 +345,14 @@
          * Displays fingerprint, supported face authentication, PIN,
          * pattern, or phone password and then reopens the saved account.
          */
-        quickUnlock: () =>
-            call('quickUnlock'),
+        quickUnlock: argumentsObject =>
+            call('quickUnlock', argumentsObject),
+
+        /* Accounts kept on this device: name and login label only. */
+        listAccounts: () => call('listAccounts'),
+        switchAccount: argumentsObject => call('switchAccount', argumentsObject),
+        shareBackup: () => call('shareBackup'),
+        firstRun: () => call('firstRun'),
 
         /**
          * Clears the current decrypted Vault session while preserving

@@ -61,6 +61,16 @@ class Vault {
     constructor(dir) { this.dir = dir; this.session = null; this.master = null; fs.mkdirSync(dir, {recursive: true}); }
     file(account) { return path.join(this.dir, sha(account) + '.vault.json'); }
     read(account) { return check(JSON.parse(fs.readFileSync(this.file(account), 'utf8')), account); }
+    /* Name and login label of every account kept on this computer. Both are stored unencrypted. */
+    list() {
+        return fs.readdirSync(this.dir).filter(n => n.endsWith('.vault.json')).map(n => {
+            try {
+                const v = JSON.parse(fs.readFileSync(path.join(this.dir, n), 'utf8'));
+                return v.schema === 'ryu-encrypted-vault-v1' && typeof v.name === 'string' && this.file(v.email) === path.join(this.dir, n)
+                    ? {email: v.email, name: v.name} : null;
+            } catch { return null; }
+        }).filter(Boolean).sort((a, b) => a.name.localeCompare(b.name));
+    }
     write(v, exclusive) {
         const target = this.file(v.email);
         if (exclusive && fs.existsSync(target)) throw Error('This account is already on this device. Sign in, then use Sync, then Merge an encrypted backup.');

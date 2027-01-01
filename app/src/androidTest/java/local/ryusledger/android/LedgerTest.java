@@ -5,9 +5,12 @@ import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 import android.content.Context;
+import android.os.ParcelFileDescriptor;
+import android.view.View;
 import android.view.ViewGroup;
 import android.webkit.WebView;
 
+import androidx.lifecycle.Lifecycle;
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
@@ -134,4 +137,81 @@ public class LedgerTest {
             until(scenario, "window.found");
         }
     }
+
+    private static void shell(String command) throws Exception {
+        try (InputStream output = new ParcelFileDescriptor.AutoCloseInputStream(
+                InstrumentationRegistry.getInstrumentation().getUiAutomation().executeShellCommand(command))) {
+            while (output.read() != -1) {
+                // Reading to the end waits for the command to finish.
+            }
+        }
+    }
+
+    private static void enterPin() throws Exception {
+        Thread.sleep(3000);
+        shell("input text 1379");
+        shell("input keyevent 66");
+    }
+
+    private static void cancelPrompt() throws Exception {
+        Thread.sleep(3000);
+        shell("input keyevent 4");
+    }
+
+    private static void register(ActivityScenario<MainActivity> scenario, String email) throws Exception {
+        until(scenario, "!signedIn && document.querySelector('#authCard button')");
+        run(scenario, "window.desktop.register({email:'" + email + "',password:'" + PASS + "',name:'Quick'}).then(enter)");
+        until(scenario, "signedIn");
+    }
+
+    private static void visible(ActivityScenario<MainActivity> scenario) {
+        scenario.onActivity(activity -> {
+            ViewGroup content = activity.findViewById(android.R.id.content);
+            assertEquals("The screen must not be left blank", View.VISIBLE, content.getChildAt(0).getVisibility());
+        });
+    }
+
+    /** Uses the emulator's phone PIN, which Android accepts in place of a fingerprint. */
+    @Test
+    public void quickUnlockIsKeptSeparatelyForEachAccount() throws Exception {
+        String first = "a" + System.currentTimeMillis() + "@example.invalid";
+        String second = "b" + System.currentTimeMillis() + "@example.invalid";
+        shell("locksettings set-pin 1379");
+        try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
+            register(scenario, first);
+            run(scenario, "window.desktop.quickEnable().then(x=>window.on=x.enabled).catch(e=>window.on=e.message)");
+            enterPin();
+            until(scenario, "window.on===true");
+
+            run(scenario, "window.desktop.switchAccount({email:'+'}).then(()=>location.reload())");
+            Thread.sleep(2000);
+            register(scenario, second);
+            run(scenario, "window.desktop.listAccounts().then(x=>window.list=x.accounts)");
+            until(scenario, "window.list && window.list.find(a=>a.email==='" + first + "').quick===true"
+                    + " && window.list.find(a=>a.email==='" + second + "').quick===false");
+
+            // Switching to the first account asks for the phone lock and opens it.
+            run(scenario, "window.desktop.switchAccount({email:'" + first + "'}).then(()=>location.reload())");
+            enterPin();
+            until(scenario, "signedIn && accountEmail==='" + first + "'");
+
+            // Cancelling after returning to the app must show the sign-in screen.
+            scenario.moveToState(Lifecycle.State.CREATED);
+            scenario.moveToState(Lifecycle.State.RESUMED);
+            cancelPrompt();
+            until(scenario, "!signedIn && document.querySelector('.who')");
+            Thread.sleep(2000);
+            visible(scenario);
+
+            // And that account can still be opened from the list.
+            run(scenario, "document.querySelector('.who [data-value=\"" + first + "\"]').click()");
+            enterPin();
+            until(scenario, "signedIn && accountEmail==='" + first + "'");
+            run(scenario, "window.desktop.forgetDevice().then(()=>window.desktop.switchAccount({email:''})).then(()=>window.done=true)");
+            until(scenario, "window.done");
+        } finally {
+            shell("locksettings clear --old 1379");
+        }
+    }
 }
+

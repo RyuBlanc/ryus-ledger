@@ -1,7 +1,9 @@
 package local.ryusledger.android;
 
 import android.app.AlertDialog;
+import android.content.ClipData;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -25,12 +27,15 @@ import androidx.annotation.NonNull;
 import androidx.biometric.BiometricManager;
 import androidx.biometric.BiometricPrompt;
 import androidx.core.content.ContextCompat;
+import androidx.core.content.FileProvider;
 import androidx.fragment.app.FragmentActivity;
 import androidx.webkit.WebViewAssetLoader;
 
 import org.json.JSONObject;
 
 import java.io.ByteArrayInputStream;
+import java.io.File;
+import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.Arrays;
@@ -76,6 +81,12 @@ public final class MainActivity extends FragmentActivity {
             Executors.newCachedThreadPool();
     private QuickUnlockStore quickUnlockStore;
 
+    /* Which account was last used, and whether the guide has been shown. */
+    private SharedPreferences ui;
+    private volatile String sessionEmail = "";
+    private boolean skipAutoPrompt;
+    private String pendingLoginMessage;
+
     private final ExecutorService worker =
             Executors.newSingleThreadExecutor();
 
@@ -116,6 +127,8 @@ public final class MainActivity extends FragmentActivity {
         quickUnlockStore =
                 new QuickUnlockStore(this);
 
+        ui = getSharedPreferences("ryus_ledger_ui", MODE_PRIVATE);
+
         sync = new Sync(vault);
 
         setupWebView();
@@ -125,7 +138,7 @@ public final class MainActivity extends FragmentActivity {
          * after the UI has loaded.
          */
         requireAuthenticationOnResume =
-                quickUnlockStore.isEnabled();
+                quickReady();
 
         hideProtectedContent();
 
@@ -278,8 +291,16 @@ public final class MainActivity extends FragmentActivity {
 
                         webReady = true;
 
-                        if (quickUnlockStore.isEnabled()
-                                && !sessionOpen) {
+                        if (pendingLoginMessage != null) {
+                            String message = pendingLoginMessage;
+                            pendingLoginMessage = null;
+                            skipAutoPrompt = false;
+                            requireAuthenticationOnResume = false;
+                            revealProtectedContent();
+                            showPasswordFallbackMessage(message);
+                        } else if (quickReady()
+                                && !sessionOpen
+                                && !skipAutoPrompt) {
                             requireAuthenticationOnResume = true;
                             maybeAuthenticate();
                         } else if (!requireAuthenticationOnResume) {
@@ -374,7 +395,7 @@ public final class MainActivity extends FragmentActivity {
 
                                 webReady = false;
                                 requireAuthenticationOnResume =
-                                        quickUnlockStore.isEnabled();
+                                        quickReady();
 
                                 web.loadUrl(HOME);
                             }
@@ -476,18 +497,52 @@ public final class MainActivity extends FragmentActivity {
         );
     }
 
+    /** The account last signed in or chosen on the sign-in screen; "+" while adding one. */
+    private String selectedEmail() {
+        return ui.getString("selected", quickUnlockStore.originalEmail());
+    }
+
+    private void select(String email) {
+        ui.edit().putString("selected", email).apply();
+    }
+
+    private boolean quickReady() {
+        return quickUnlockStore.isEnabled(sessionOpen ? sessionEmail : selectedEmail());
+    }
+
+    private void opened(JSONObject account) {
+        sessionEmail = account.optString("email");
+        sessionOpen = true;
+        select(sessionEmail);
+    }
+
+    private JSONObject accountList() throws Exception {
+        org.json.JSONArray accounts = vault.list();
+
+        for (int index = 0; index < accounts.length(); index++) {
+            JSONObject account = accounts.getJSONObject(index);
+            account.put("quick", quickUnlockStore.isEnabled(account.getString("email")));
+        }
+
+        return new JSONObject()
+                .put("accounts", accounts)
+                .put("selected", selectedEmail());
+    }
+
     private JSONObject quickStatus() {
         JSONObject status = new JSONObject();
 
         try {
             status.put(
                     "enabled",
-                    quickUnlockStore.isEnabled()
+                    quickReady()
             );
 
             status.put(
                     "email",
-                    quickUnlockStore.registeredEmail()
+                    quickReady()
+                            ? (sessionOpen ? sessionEmail : selectedEmail())
+                            : ""
             );
 
             status.put(
@@ -525,7 +580,7 @@ public final class MainActivity extends FragmentActivity {
                 || picker
                 || biometricShowing
                 || background
-                || !quickUnlockStore.isEnabled()) {
+                || !quickReady()) {
             return;
         }
 
@@ -644,6 +699,11 @@ public final class MainActivity extends FragmentActivity {
                                             "Quick unlock was cancelled. "
                                                     + "Use your Ledger password or try again."
                                     );
+                                } else if (purpose
+                                        == AuthenticationPurpose.ENABLE) {
+                                    revealProtectedContent();
+                                } else {
+                                    lockAfterCancel();
                                 }
 
                                 if (callbackId != null) {
@@ -673,6 +733,17 @@ public final class MainActivity extends FragmentActivity {
         prompt.authenticate(promptInfo);
     }
 
+    /** Signs out of a hidden session and shows the sign-in screen. */
+    private void lockAfterCancel() {
+        /* Set before anything else, so resuming neither prompts again nor shows the old screen. */
+        skipAutoPrompt = true;
+        requireAuthenticationOnResume = false;
+        webReady = false;
+        pendingLoginMessage =
+                "Locked. Sign in with your password, or tap your account to use quick unlock.";
+        lockAndReload(false);
+    }
+
     private void completeQuickUnlockEnable(
             String callbackId
     ) {
@@ -691,6 +762,8 @@ public final class MainActivity extends FragmentActivity {
                                 accountEmail,
                                 temporaryMaster
                         );
+
+                        sessionEmail = accountEmail;
 
                         reply(
                                 callbackId,
@@ -753,10 +826,10 @@ public final class MainActivity extends FragmentActivity {
 
                     try {
                         String accountEmail =
-                                quickUnlockStore.registeredEmail();
+                                selectedEmail();
 
                         recoveredMaster =
-                                quickUnlockStore.unlockMasterKey();
+                                quickUnlockStore.unlockMasterKey(accountEmail);
 
                         JSONObject account =
                                 vault.quickLogin(
@@ -764,7 +837,7 @@ public final class MainActivity extends FragmentActivity {
                                         recoveredMaster
                                 );
 
-                        sessionOpen = true;
+                        opened(account);
                         requireAuthenticationOnResume = false;
 
                         sendQuickUnlockResult(account);
@@ -848,7 +921,7 @@ public final class MainActivity extends FragmentActivity {
                     sessionOpen = false;
 
                     if (forgetDevice) {
-                        quickUnlockStore.forget();
+                        quickUnlockStore.forget(sessionEmail);
                     }
 
                     handler.post(
@@ -860,8 +933,8 @@ public final class MainActivity extends FragmentActivity {
                                 webReady = false;
                                 requireAuthenticationOnResume =
                                         !forgetDevice
-                                                && quickUnlockStore
-                                                .isEnabled();
+                                                && !skipAutoPrompt
+                                                && quickReady();
 
                                 web.loadUrl(HOME);
                             }
@@ -890,7 +963,7 @@ public final class MainActivity extends FragmentActivity {
          * Without quick unlock, preserve the previous security
          * behaviour by clearing the session and reloading login.
          */
-        if (quickUnlockStore.isEnabled()) {
+        if (quickReady()) {
             requireAuthenticationOnResume = true;
         } else {
             lockAndReload(false);
@@ -909,7 +982,7 @@ public final class MainActivity extends FragmentActivity {
         }
 
         if (requireAuthenticationOnResume
-                && quickUnlockStore.isEnabled()) {
+                && quickReady()) {
             maybeAuthenticate();
         } else if (webReady) {
             revealProtectedContent();
@@ -919,7 +992,7 @@ public final class MainActivity extends FragmentActivity {
     @Override
     public void onBackPressed() {
         if (requireAuthenticationOnResume
-                && quickUnlockStore.isEnabled()) {
+                && quickReady()) {
             maybeAuthenticate();
             return;
         }
@@ -1014,10 +1087,30 @@ public final class MainActivity extends FragmentActivity {
 
             if ("quickUnlock".equals(method)) {
                 handler.post(
-                        () -> showBiometricPrompt(
-                                AuthenticationPurpose.UNLOCK,
-                                id
-                        )
+                        () -> {
+                            try {
+                                String email =
+                                        new JSONObject(raw).optString("email");
+
+                                if (!sessionOpen && !email.isEmpty()) {
+                                    select(email);
+                                }
+
+                                if (!quickReady()) {
+                                    reply(id, null,
+                                            "Quick unlock is not on for this account. Use its password.");
+                                    return;
+                                }
+
+                                showBiometricPrompt(
+                                        AuthenticationPurpose.UNLOCK,
+                                        id
+                                );
+
+                            } catch (org.json.JSONException error) {
+                                reply(id, null, "Invalid request.");
+                            }
+                        }
                 );
                 return;
             }
@@ -1053,14 +1146,14 @@ public final class MainActivity extends FragmentActivity {
                                     output = vault.register(
                                             arguments
                                     );
-                                    sessionOpen = true;
+                                    opened((JSONObject) output);
                                     break;
 
                                 case "login":
                                     output = vault.login(
                                             arguments
                                     );
-                                    sessionOpen = true;
+                                    opened((JSONObject) output);
                                     break;
 
                                 case "recover":
@@ -1089,21 +1182,51 @@ public final class MainActivity extends FragmentActivity {
 
                                 case "lock":
                                 case "lockKeepQuick":
+                                    sync.stop();
                                     vault.lock();
                                     sessionOpen = false;
                                     output = true;
                                     break;
 
                                 case "forgetDevice":
+                                    sync.stop();
                                     vault.lock();
                                     sessionOpen = false;
-                                    quickUnlockStore.forget();
+                                    quickUnlockStore.forget(sessionEmail);
                                     output = true;
                                     break;
 
                                 case "quickStatus":
                                     output = quickStatus();
                                     break;
+
+                                case "listAccounts":
+                                    output = accountList();
+                                    break;
+
+                                case "switchAccount":
+                                    sync.stop();
+                                    vault.lock();
+                                    sessionOpen = false;
+                                    select(arguments.optString("email"));
+                                    output = true;
+                                    break;
+
+                                case "firstRun":
+                                    output = !ui.getBoolean("guide_shown", false);
+                                    ui.edit().putBoolean("guide_shown", true).apply();
+                                    break;
+
+                                case "shareBackup": {
+                                    byte[] data =
+                                            vault.backup();
+
+                                    handler.post(
+                                            () -> shareFile(id, data)
+                                    );
+
+                                    return;
+                                }
 
                                 case "touch":
                                     handler.post(
@@ -1269,6 +1392,40 @@ public final class MainActivity extends FragmentActivity {
                     null,
                     "Cannot open the Android file picker."
             );
+        }
+    }
+
+    /**
+     * Hands the encrypted account file to whichever app the person picks.
+     * It is the same locked file as a backup; the app locks as usual when left.
+     */
+    private void shareFile(String id, byte[] data) {
+        try {
+            File folder = new File(getCacheDir(), "share");
+
+            if (!folder.isDirectory() && !folder.mkdirs()) {
+                throw new Exception("Cannot prepare the file.");
+            }
+
+            File out = new File(folder, "Ryus_Ledger_Encrypted_Account.json");
+
+            try (FileOutputStream stream = new FileOutputStream(out)) {
+                stream.write(data);
+            }
+
+            Uri uri = FileProvider.getUriForFile(this, getPackageName() + ".share", out);
+
+            Intent send = new Intent(Intent.ACTION_SEND)
+                    .setType("application/json")
+                    .putExtra(Intent.EXTRA_STREAM, uri)
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            send.setClipData(ClipData.newRawUri("", uri));
+
+            reply(id, true, null);
+            startActivity(Intent.createChooser(send, "Share encrypted account"));
+
+        } catch (Exception error) {
+            reply(id, null, "Cannot share the file.");
         }
     }
 

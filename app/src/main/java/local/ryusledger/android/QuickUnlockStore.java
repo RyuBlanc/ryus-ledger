@@ -19,7 +19,9 @@ import android.security.keystore.UserNotAuthenticatedException;
 import javax.crypto.spec.GCMParameterSpec;
 
 /**
- * Stores one device-registered quick-unlock wrapper.
+ * Stores one quick-unlock wrapper for each account that turned it on.
+ * A registration made before accounts had their own slot keeps its
+ * original key and preference names, so it carries on working.
  *
  * The Ryu's Ledger password is never stored here.
  * Android Keystore protects an AES key that encrypts a copy of the
@@ -69,24 +71,67 @@ final class QuickUnlockStore {
         );
     }
 
-    synchronized boolean isEnabled() {
-        return preferences.getBoolean(PREF_ENABLED, false)
-                && preferences.getInt(PREF_FORMAT, 0) == CURRENT_FORMAT
-                && !preferences.getString(PREF_EMAIL, "").isEmpty()
-                && !preferences.getString(PREF_IV, "").isEmpty()
-                && !preferences.getString(
-                PREF_WRAPPED_MASTER,
-                ""
-        ).isEmpty()
-                && hasKey();
+    /** Names used by one account's key and wrapper. */
+    private static final class Slot {
+        final String email;
+        final boolean original;
+        final String alias;
+        final String iv;
+        final String wrapped;
+
+        Slot(String email, boolean original, String suffix) {
+            this.email = email;
+            this.original = original;
+            this.alias = KEY_ALIAS + suffix;
+            this.iv = PREF_IV + suffix;
+            this.wrapped = PREF_WRAPPED_MASTER + suffix;
+        }
     }
 
-    synchronized String registeredEmail() {
-        if (!isEnabled()) {
-            return "";
+    private static String normalise(String email) {
+        return email == null ? "" : email.trim().toLowerCase(java.util.Locale.ROOT);
+    }
+
+    private Slot slot(String email) {
+        String account = normalise(email);
+
+        if (account.equals(preferences.getString(PREF_EMAIL, ""))) {
+            return new Slot(account, true, "");
         }
 
+        try {
+            byte[] digest = java.security.MessageDigest
+                    .getInstance("SHA-256")
+                    .digest(account.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+
+            return new Slot(account, false, "." + Vault.hex(digest).substring(0, 24));
+
+        } catch (java.security.NoSuchAlgorithmException error) {
+            throw new IllegalStateException(error);
+        }
+    }
+
+    /** The account registered before slots existed, or an empty string. */
+    synchronized String originalEmail() {
         return preferences.getString(PREF_EMAIL, "");
+    }
+
+    synchronized boolean isEnabled(String email) {
+        if (normalise(email).indexOf('@') < 0) {
+            return false;
+        }
+
+        Slot slot = slot(email);
+
+        if (slot.original
+                && (!preferences.getBoolean(PREF_ENABLED, false)
+                || preferences.getInt(PREF_FORMAT, 0) != CURRENT_FORMAT)) {
+            return false;
+        }
+
+        return !preferences.getString(slot.iv, "").isEmpty()
+                && !preferences.getString(slot.wrapped, "").isEmpty()
+                && hasKey(slot.alias);
     }
 
     /**
@@ -118,13 +163,15 @@ final class QuickUnlockStore {
         );
 
         try {
-            /*
-             * Recreate the key so that changing account registration
-             * does not accidentally reuse an older wrapper.
-             */
-            deleteKeystoreKey();
+            Slot slot = slot(email);
 
-            SecretKey secretKey = createKeystoreKey();
+            /*
+             * Recreate this account's key so an older wrapper is never
+             * reused. Other accounts are left alone.
+             */
+            deleteKeystoreKey(slot.alias);
+
+            SecretKey secretKey = createKeystoreKey(slot.alias);
 
             Cipher cipher = Cipher.getInstance(
                     "AES/GCM/NoPadding"
@@ -136,38 +183,35 @@ final class QuickUnlockStore {
             );
 
             cipher.updateAAD(
-                    aad(email)
+                    aad(slot.email)
             );
 
             byte[] wrapped = cipher.doFinal(temporaryCopy);
             byte[] iv = cipher.getIV();
 
-            boolean saved = preferences.edit()
-                    .clear()
-                    .putBoolean(PREF_ENABLED, true)
-                    .putInt(PREF_FORMAT, CURRENT_FORMAT)
+            SharedPreferences.Editor editor = preferences.edit()
                     .putString(
-                            PREF_EMAIL,
-                            email.trim().toLowerCase()
-                    )
-                    .putString(
-                            PREF_IV,
+                            slot.iv,
                             Base64.encodeToString(
                                     iv,
                                     Base64.NO_WRAP
                             )
                     )
                     .putString(
-                            PREF_WRAPPED_MASTER,
+                            slot.wrapped,
                             Base64.encodeToString(
                                     wrapped,
                                     Base64.NO_WRAP
                             )
-                    )
-                    .commit();
+                    );
 
-            if (!saved) {
-                deleteKeystoreKey();
+            if (slot.original) {
+                editor.putBoolean(PREF_ENABLED, true)
+                        .putInt(PREF_FORMAT, CURRENT_FORMAT);
+            }
+
+            if (!editor.commit()) {
+                deleteKeystoreKey(slot.alias);
 
                 throw new Exception(
                         "Android could not save the quick-unlock registration."
@@ -186,31 +230,32 @@ final class QuickUnlockStore {
      * not have a recent valid authentication token, Keystore throws
      * UserNotAuthenticatedException and the ledger stays locked.
      */
-    synchronized byte[] unlockMasterKey() throws Exception {
+    synchronized byte[] unlockMasterKey(String account) throws Exception {
 
-        if (!isEnabled()) {
+        if (!isEnabled(account)) {
             throw new Exception(
-                    "Quick unlock is not enabled on this device."
+                    "Quick unlock is not enabled for this account."
             );
         }
 
-        String email = registeredEmail();
+        Slot slot = slot(account);
+        String email = slot.email;
 
         byte[] iv = Base64.decode(
-                preferences.getString(PREF_IV, ""),
+                preferences.getString(slot.iv, ""),
                 Base64.NO_WRAP
         );
 
         byte[] wrapped = Base64.decode(
                 preferences.getString(
-                        PREF_WRAPPED_MASTER,
+                        slot.wrapped,
                         ""
                 ),
                 Base64.NO_WRAP
         );
 
         if (iv.length != 12) {
-            forget();
+            forget(email);
 
             throw new Exception(
                     "Quick-unlock information is damaged. Sign in with your Ledger password."
@@ -218,7 +263,7 @@ final class QuickUnlockStore {
         }
 
         try {
-            SecretKey secretKey = loadKeystoreKey();
+            SecretKey secretKey = loadKeystoreKey(slot.alias);
 
             Cipher cipher = Cipher.getInstance(
                     "AES/GCM/NoPadding"
@@ -238,7 +283,7 @@ final class QuickUnlockStore {
 
             if (masterKey.length != 32) {
                 Arrays.fill(masterKey, (byte) 0);
-                forget();
+                forget(email);
 
                 throw new Exception(
                         "The quick-unlock master key is invalid."
@@ -253,14 +298,14 @@ final class QuickUnlockStore {
             );
 
         } catch (AEADBadTagException error) {
-            forget();
+            forget(email);
 
             throw new Exception(
                     "Quick unlock is no longer valid. Sign in with your Ledger password."
             );
 
         } catch (UnrecoverableKeyException error) {
-            forget();
+            forget(email);
 
             throw new Exception(
                     "Android invalidated quick unlock. Sign in with your Ledger password and enable it again."
@@ -269,16 +314,30 @@ final class QuickUnlockStore {
     }
 
     /**
-     * Removes the quick-unlock wrapper and Android Keystore key.
+     * Removes one account's quick-unlock wrapper and Android Keystore key.
      * The encrypted Ledger account and financial records are untouched.
      */
-    synchronized void forget() {
-        preferences.edit()
-                .clear()
-                .commit();
+    synchronized void forget(String email) {
+        if (normalise(email).indexOf('@') < 0) {
+            return;
+        }
+
+        Slot slot = slot(email);
+
+        SharedPreferences.Editor editor = preferences.edit()
+                .remove(slot.iv)
+                .remove(slot.wrapped);
+
+        if (slot.original) {
+            editor.remove(PREF_ENABLED)
+                    .remove(PREF_FORMAT)
+                    .remove(PREF_EMAIL);
+        }
+
+        editor.commit();
 
         try {
-            deleteKeystoreKey();
+            deleteKeystoreKey(slot.alias);
         } catch (Exception ignored) {
             /*
              * Preferences are already removed. A missing or invalid
@@ -287,17 +346,17 @@ final class QuickUnlockStore {
         }
     }
 
-    synchronized boolean hasKey() {
+    private boolean hasKey(String alias) {
         try {
             KeyStore keyStore = openKeyStore();
-            return keyStore.containsAlias(KEY_ALIAS);
+            return keyStore.containsAlias(alias);
 
         } catch (Exception ignored) {
             return false;
         }
     }
 
-    private SecretKey createKeystoreKey() throws Exception {
+    private SecretKey createKeystoreKey(String alias) throws Exception {
 
         KeyGenerator generator = KeyGenerator.getInstance(
                 KeyProperties.KEY_ALGORITHM_AES,
@@ -306,7 +365,7 @@ final class QuickUnlockStore {
 
         KeyGenParameterSpec.Builder builder =
                 new KeyGenParameterSpec.Builder(
-                        KEY_ALIAS,
+                        alias,
                         KeyProperties.PURPOSE_ENCRYPT
                                 | KeyProperties.PURPOSE_DECRYPT
                 )
@@ -347,18 +406,18 @@ final class QuickUnlockStore {
         return generator.generateKey();
     }
 
-    private SecretKey loadKeystoreKey() throws Exception {
+    private SecretKey loadKeystoreKey(String alias) throws Exception {
 
         KeyStore keyStore = openKeyStore();
 
-        if (!keyStore.containsAlias(KEY_ALIAS)) {
+        if (!keyStore.containsAlias(alias)) {
             throw new UnrecoverableKeyException(
                     "Quick-unlock key is missing."
             );
         }
 
         KeyStore.Entry entry = keyStore.getEntry(
-                KEY_ALIAS,
+                alias,
                 null
         );
 
@@ -372,12 +431,12 @@ final class QuickUnlockStore {
                 .getSecretKey();
     }
 
-    private void deleteKeystoreKey() throws Exception {
+    private void deleteKeystoreKey(String alias) throws Exception {
 
         KeyStore keyStore = openKeyStore();
 
-        if (keyStore.containsAlias(KEY_ALIAS)) {
-            keyStore.deleteEntry(KEY_ALIAS);
+        if (keyStore.containsAlias(alias)) {
+            keyStore.deleteEntry(alias);
         }
     }
 

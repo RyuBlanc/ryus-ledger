@@ -31,6 +31,7 @@ async function start(name) {
         dialog.showOpenDialog = async () => ({canceled: false, filePaths: [f]});
         dialog.showSaveDialog = async () => ({canceled: false, filePath: f});
     }, file);
+    await app.evaluate(({shell}) => { shell.showItemInFolder = () => {}; });
     const state = () => page.evaluate(() => ({n: db.records.length, cash: balances(db.records).cash, saved: balances(db.records).saved}));
     const tab = async t => { await page.click('#nav [data-tab="' + t + '"]'); };
     const said = text => page.waitForFunction(t => document.querySelector('#status').textContent.includes(t), text, {timeout: 20000});
@@ -47,7 +48,7 @@ async function importAndLogin(d, file) {
 }
 async function spend(d, rupees, note) {
     await d.tab('Transactions');
-    await d.page.selectOption('#type', 'Spending');
+    await d.page.click('[data-design="type"][data-value="Spending"]');
     await d.page.fill('#amount', String(rupees));
     await d.page.fill('#category', 'Food');
     await d.page.fill('#note', note);
@@ -102,6 +103,8 @@ const snapshot = d => d.page.evaluate(() => JSON.stringify(['records', 'goals', 
     /* Delete on one device, edit accounts on neither: the deletion must travel. */
     await b.tab('Transactions');
     const id = await b.page.evaluate(() => db.records.find(r => r.note === 'from A').id);
+    await b.tab('History');
+    await b.page.click('summary[data-id="' + id + '"]');
     await b.page.click('[data-action="deleteTx"][data-id="' + id + '"]');
     await b.page.click('#confirmYes');
     await b.said('deleted');
@@ -135,6 +138,66 @@ const snapshot = d => d.page.evaluate(() => JSON.stringify(['records', 'goals', 
     assert.strictEqual((await b.state()).n, first.n + 3);
     console.log('PASS merging an encrypted backup file');
 
+    /* Quick add from a category chip, then search for it and change the amount. */
+    await c.tab('Transactions');
+    await c.page.click('[data-design="type"][data-value="Spending"]');
+    await c.page.click('[data-design="category"][data-value="Food"]');
+    await c.page.fill('#amount', '12');
+    await c.page.fill('#note', 'chip entry');
+    await c.page.click('#txForm button.primary');
+    await c.said('Transaction saved');
+    const chipId = await c.page.evaluate(() => db.records.find(r => r.note === 'chip entry').id);
+    await c.tab('History');
+    await c.page.fill('#searchForm input[name=query]', 'chip entry');
+    await c.page.click('#searchForm button.primary');
+    assert.strictEqual(await c.page.locator('details.entry').count(), 1);
+    await c.page.click('summary[data-id="' + chipId + '"]');
+    await c.page.click('[data-action="editTx"][data-id="' + chipId + '"]');
+    await c.page.waitForSelector('#txForm');
+    await c.page.fill('#amount', '15');
+    await c.page.click('#txForm button.primary');
+    await c.said('Transaction saved');
+    assert.strictEqual(await c.page.textContent('#title'), 'History');
+    assert.strictEqual(await c.page.evaluate(i => db.records.find(r => r.id === i).cents, chipId), 1500);
+    console.log('PASS quick add, history search and edit');
+
+    /* A second account on the same install: add it, switch back and forth, share the file. */
+    const SECOND = 'second@example.invalid';
+    await c.page.click('#accountBtn');
+    const shared = path.join(tmp, 'shared.json');
+    await c.pick(shared);
+    await c.page.click('#shareBackup');
+    await c.said('ready to share');
+    assert.strictEqual(JSON.parse(fs.readFileSync(shared, 'utf8')).email, MAIL);
+    await c.page.click('[data-design="addAccount"]');
+    await c.page.waitForSelector('#authRegister');
+    await c.page.click('#authRegister');
+    await c.page.fill('#authForm input[name=name]', 'Second');
+    await c.page.fill('#authForm input[name=email]', SECOND);
+    await c.page.fill('#authForm input[name=password]', PASS);
+    await c.page.fill('#authForm input[name=confirmPassword]', PASS);
+    await c.page.click('#authForm button.primary');
+    await c.page.waitForSelector('#keySaved', {timeout: 30000});
+    await c.page.check('#keySaved');
+    await c.page.click('#finishRecovery');
+    await c.page.waitForSelector('#workspace:not([hidden])');
+    assert.strictEqual((await c.state()).n, 0);
+    await c.page.click('#accountBtn');
+    await c.page.click('[data-design="switch"][data-value="' + MAIL + '"]');
+    await c.page.waitForSelector('.who [data-value="' + SECOND + '"]');
+    assert.strictEqual(await c.page.inputValue('#authForm input[name=email]'), MAIL);
+    await c.page.fill('#authForm input[name=password]', PASS);
+    await c.page.click('#authForm button.primary');
+    await c.page.waitForSelector('#workspace:not([hidden])');
+    assert.strictEqual(await c.page.evaluate(() => accountEmail), MAIL);
+    assert((await c.state()).n > first.n);
+    console.log('PASS second account, switching and sharing');
+
+    await c.page.click('#lockBtn');
+    await c.page.waitForSelector('.who');
+    assert.strictEqual(await c.page.isVisible('#workspace'), false);
+    console.log('PASS lock clears the screen');
+
     /* Survives a restart, and Excel export works. */
     const total = await b.state();
     await b.app.close();
@@ -152,7 +215,10 @@ const snapshot = d => d.page.evaluate(() => JSON.stringify(['records', 'goals', 
     assert(fs.statSync(xlsx).size > 5000);
     console.log('PASS reopen and Excel export');
 
-    for (const t of ['Overview', 'Goals', 'Budgets', 'Help', 'Accounts', 'Sync']) await b2.tab(t);
+    for (const t of ['Overview', 'History', 'Transactions', 'Goals', 'Budgets', 'Reports', 'Guide', 'Help', 'Account', 'Accounts', 'Sync']) await b2.tab(t);
+    await b2.tab('Guide');
+    await b2.page.click('.guide [data-tab="Budgets"]');
+    assert.strictEqual(await b2.page.textContent('#title'), 'Budgets');
     if (process.env.RYU_SHOT) { await b2.tab('Accounts'); await b2.page.screenshot({path: process.env.RYU_SHOT}); }
     await Promise.all([a.app.close(), b2.app.close(), c.app.close()]);
     assert.deepStrictEqual(errors, []);

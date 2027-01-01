@@ -368,6 +368,31 @@ final class Vault {
   );
  }
 
+ /** Name and login label of every account kept on this device. Both are stored unencrypted. */
+ synchronized org.json.JSONArray list() {
+  java.util.List<JSONObject> found = new java.util.ArrayList<>();
+  File[] files = dir.listFiles((folder, name) -> name.endsWith(".vault.json"));
+
+  for (File item : files == null ? new File[0] : files) {
+   try (InputStream input = new AtomicFile(item).openRead()) {
+    JSONObject vault = new JSONObject(text(readLimited(input, 25_000_000)));
+    String accountEmail = vault.getString("email");
+
+    if ("ryu-encrypted-vault-v1".equals(vault.getString("schema"))
+            && item.getName().equals(file(accountEmail).getName())) {
+     found.add(new JSONObject()
+             .put("email", accountEmail)
+             .put("name", vault.getString("name")));
+    }
+   } catch (Exception ignored) {
+    /* A damaged file is left where it is and not offered. */
+   }
+  }
+
+  found.sort((a, b) -> a.optString("name").compareToIgnoreCase(b.optString("name")));
+  return new org.json.JSONArray(found);
+ }
+
  private JSONObject read(String accountEmail) throws Exception {
   AtomicFile atomicFile = new AtomicFile(
           file(accountEmail)
