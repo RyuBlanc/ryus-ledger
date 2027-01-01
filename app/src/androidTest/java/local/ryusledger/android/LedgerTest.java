@@ -138,13 +138,32 @@ public class LedgerTest {
         }
     }
 
-    private static void shell(String command) throws Exception {
+    private static String shell(String command) throws Exception {
         try (InputStream output = new ParcelFileDescriptor.AutoCloseInputStream(
                 InstrumentationRegistry.getInstrumentation().getUiAutomation().executeShellCommand(command))) {
-            while (output.read() != -1) {
-                // Reading to the end waits for the command to finish.
+            // Reading to the end also waits for the command to finish.
+            return new String(Vault.readLimited(output, 20_000_000), java.nio.charset.StandardCharsets.UTF_8);
+        }
+    }
+
+    /** The window that currently has the keyboard focus, to tell the system prompt from the app. */
+    private static String focus() throws Exception {
+        for (String line : shell("dumpsys window").split("\n")) {
+            if (line.contains("mCurrentFocus")) {
+                return line.trim();
             }
         }
+        return "unknown";
+    }
+
+    private static String unlockLog() throws Exception {
+        StringBuilder found = new StringBuilder();
+        for (String line : shell("logcat -d -t 2000").split("\n")) {
+            if (line.matches("(?i).*(biometric|ryusledger|AndroidRuntime).*")) {
+                found.append('\n').append(line);
+            }
+        }
+        return found.substring(Math.max(0, found.length() - 5000));
     }
 
     private static void enterPin() throws Exception {
@@ -153,9 +172,16 @@ public class LedgerTest {
         shell("input keyevent 66");
     }
 
-    private static void cancelPrompt() throws Exception {
+    /** Presses Back until the system prompt has gone; the first press may only close its keyboard. */
+    private static String cancelPrompt() throws Exception {
         Thread.sleep(3000);
-        shell("input keyevent 4");
+        StringBuilder seen = new StringBuilder("prompt: " + focus());
+        for (int press = 0; press < 3 && !focus().contains("MainActivity"); press++) {
+            shell("input keyevent 4");
+            Thread.sleep(2000);
+            seen.append(" / after back: ").append(focus());
+        }
+        return seen.toString();
     }
 
     private static void register(ActivityScenario<MainActivity> scenario, String email) throws Exception {
@@ -198,8 +224,12 @@ public class LedgerTest {
             // Cancelling after returning to the app must show the sign-in screen.
             scenario.moveToState(Lifecycle.State.CREATED);
             scenario.moveToState(Lifecycle.State.RESUMED);
-            cancelPrompt();
-            until(scenario, "!signedIn && document.querySelector('.who')");
+            String seen = cancelPrompt();
+            try {
+                until(scenario, "!signedIn && document.querySelector('.who')");
+            } catch (AssertionError error) {
+                throw new AssertionError(seen + " | " + error.getMessage() + unlockLog());
+            }
             Thread.sleep(2000);
             visible(scenario);
 

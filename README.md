@@ -12,12 +12,12 @@
 
 ## Moving from 5.2.0 without losing data
 1. In the old app: Account → Save encrypted account backup.
-2. Install the new APK. It installs beside the old app (named "Ryu Ledger 5.3"), so the old one is untouched.
+2. Install the new APK. It installs beside the old app (named "Ryu Ledger 5.4"), so the old one is untouched.
 3. In the new app: Import encrypted account, then sign in with your usual password.
 4. Compare the balances before removing the old app.
 
 ## Sync
-Sign in to the same account on both devices, on the same Wi-Fi. Press "Wait for the other device" on one and enter its address on the other (port 47615; on Windows, allow the app on private networks). Or merge an encrypted backup file from the Sync tab.
+Sign in to the same account on both devices, on the same Wi-Fi. Press "Wait for the other device" on one and enter its address on the other (port 47615; on Windows, allow the app on private networks). Or merge an encrypted backup file from More → Sync.
 
 ## PC app
 `cd desktop && npm ci && npm start`. `npm run dist` builds the Windows installer and portable exe. `npm test` runs the end-to-end checks.
