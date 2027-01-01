@@ -135,6 +135,14 @@ public class LedgerTest {
             run(scenario, "nav('Sync')");
             run(scenario, "window.desktop.syncInfo().then(x=>window.found=Array.isArray(x))");
             until(scenario, "window.found");
+
+            // Share builds the file link and opens Android's share sheet.
+            run(scenario, "window.desktop.shareBackup().then(x=>window.shared=x).catch(e=>window.shared=e.message)");
+            until(scenario, "window.shared===true");
+            Thread.sleep(3000);
+            String sheet = focus();
+            shell("input keyevent 4");
+            assertTrue("Share sheet did not open: " + sheet, !sheet.contains("local.ryusledger"));
         }
     }
 
