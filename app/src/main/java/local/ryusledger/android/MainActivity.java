@@ -652,6 +652,15 @@ public final class MainActivity extends FragmentActivity {
                                         result
                                 );
 
+                                /*
+                                 * Android can rebuild the window while the prompt is
+                                 * open. A closed window must ignore the answer; the
+                                 * new one asks again.
+                                 */
+                                if (isDestroyed()) {
+                                    return;
+                                }
+
                                 biometricShowing = false;
                                 touch();
 
@@ -677,6 +686,10 @@ public final class MainActivity extends FragmentActivity {
                                         errorCode,
                                         errorMessage
                                 );
+
+                                if (isDestroyed()) {
+                                    return;
+                                }
 
                                 biometricShowing = false;
 

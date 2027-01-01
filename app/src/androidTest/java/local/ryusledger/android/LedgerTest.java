@@ -211,6 +211,8 @@ public class LedgerTest {
         String first = "a" + System.currentTimeMillis() + "@example.invalid";
         String second = "b" + System.currentTimeMillis() + "@example.invalid";
         shell("locksettings set-pin 1379");
+        // Setting a screen lock can make Android rebuild open windows; let it settle.
+        Thread.sleep(5000);
         try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
             register(scenario, first);
             run(scenario, "window.desktop.quickEnable().then(x=>window.on=x.enabled).catch(e=>window.on=e.message)");
