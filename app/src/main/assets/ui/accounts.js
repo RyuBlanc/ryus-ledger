@@ -98,8 +98,13 @@ commit = async function (next, msg) {
 };
 
 submitTx = async function () {
-    const f = formData('txForm');
-    txExtra = {accountId: f.accountId || '', method: f.method || '', fxCur: f.fxCur || '', fxAmount: f.fxAmount || '', budget: f.budgetCategory || ''};
+    const f = formData('txForm'), old = db.records.find(r => r.id === editTx);
+    const picked = f.accountId || '', card = picked.startsWith('card:') ? picked.slice(5) : '';
+    if (!old && !card && f.type === 'Spending' && f.method === 'Credit card' && (db.cards || []).length) {
+        throw Error('Choose which card under “Account or card”, so your cash is not lowered yet.');
+    }
+    txExtra = {accountId: card ? '' : picked, method: card ? 'Credit card' : f.method || '', fxCur: f.fxCur || '', fxAmount: f.fxAmount || '', budget: f.budgetCategory || '',
+        cardId: card || f.cardPick || '', debtId: f.debtPick || (old?.debtId && (f.type === 'Spending' || f.mode === EMI_PAID) ? old.debtId : '')};
     try { await baseSubmitTx(); } finally { txExtra = null; }
 };
 
@@ -168,10 +173,17 @@ function addTxFields() {
         form.querySelector('.actions').insertAdjacentHTML('beforebegin', select('goalId', 'Taken from goal', db.goals.map(g => [g.id, g.name]), t.goalId, 'General savings and investments'));
     }
     const used = [...new Set([...db.records.map(r => r.category), ...CATEGORIES])];
+    const spending = t.type === 'Spending', cardBill = t.type === 'Other' && t.mode === CARD_PAID, loanPaid = t.type === 'Other' && t.mode === EMI_PAID;
+    /* An entry opened for editing names its card here, in the same list as the accounts. */
+    if (spending && t.cardId) { t.accountId = 'card:' + t.cardId; t.cardId = ''; }
+    const sources = paySources(spending), cards = db.cards || [], debts = db.debts || [];
+    if ((cardBill || loanPaid) && !$('#category').value) $('#category').value = cardBill ? 'Card bill' : 'Loan instalment';
     $('#category').setAttribute('list', 'categoryList');
     form.querySelector('.actions').insertAdjacentHTML('beforebegin',
         '<datalist id="categoryList">' + used.map(c => '<option value="' + esc(c) + '">').join('') + '</datalist>'
-        + ((db.accounts || []).length ? select('accountId', 'Account', db.accounts.map(a => [a.id, a.name]), t.accountId, 'Not specified') : '')
+        + (sources.length ? select('accountId', spending && cards.length ? 'Account or card' : 'Account', sources, t.accountId, 'Not specified') : '')
+        + (cardBill ? select('cardPick', 'Which card', cards.map(c => [c.id, c.name]), t.cardPick || t.cardId, cards.length ? 'Choose a card' : 'Add a card first, under Cards & loans') : '')
+        + (loanPaid ? select('debtPick', 'Which loan', debts.map(d => [d.id, d.name]), t.debtPick || t.debtId, debts.length ? 'Choose a loan' : 'Add a loan first, under Cards & loans') : '')
         + '<details' + (t.fxCur ? ' open' : '') + '><summary>More details (optional)</summary><div class="grid">'
         + select('method', 'Paid / received by', METHODS, t.method, 'Not specified')
         + select('fxCur', 'Foreign currency', CURRENCIES, t.fxCur, 'INR only')

@@ -16,6 +16,6 @@ Progress notes, so work can carry on after any interruption. Started 2 Jan 2027.
 
 ## Progress
 - [x] 1. Money rules, merge and sync safety (`ui/debts.js`)
-- [ ] 2. Cards & loans page, quick add, planner, history, Excel
+- [x] 2. Cards & loans page, quick add, planner, history, Excel (PC tests pass)
 - [ ] 3. Net worth and calculators
 - [ ] 4. Tests, screenshots, version 5.6.0, README, GitHub build

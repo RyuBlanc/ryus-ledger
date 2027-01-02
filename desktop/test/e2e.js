@@ -56,6 +56,43 @@ async function importAndLogin(d, file) {
     await d.page.click('#authForm button.primary');
     await d.page.waitForSelector('#workspace:not([hidden])');
 }
+async function register(d, email, name) {
+    if (await d.page.isVisible('#authRegister')) await d.page.click('#authRegister');
+    await d.page.fill('#authForm input[name=name]', name);
+    await d.page.fill('#authForm input[name=email]', email);
+    await d.page.fill('#authForm input[name=password]', PASS);
+    await d.page.fill('#authForm input[name=confirmPassword]', PASS);
+    await d.page.click('#authForm button.primary');
+    await d.page.waitForSelector('#keySaved', {timeout: 30000});
+    await d.page.check('#keySaved');
+    await d.page.click('#finishRecovery');
+    await d.page.waitForSelector('#workspace:not([hidden])');
+}
+/* Opens a page with all its folded sections showing, then fills and sends one of its forms. */
+async function send(d, page, form, values, said) {
+    await d.tab(page);
+    await d.page.evaluate(() => { status(''); document.querySelectorAll('#view details').forEach(x => { x.open = true; }); });
+    for (const [name, value] of Object.entries(values)) {
+        const field = d.page.locator(form + ' [name="' + name + '"]');
+        if (await field.evaluate(el => el.tagName === 'SELECT')) await field.selectOption({label: value});
+        else await field.fill(value);
+    }
+    await d.page.click(form + ' button.primary');
+    await d.said(said);
+}
+async function addEntry(d, type, values, said = 'Transaction saved') {
+    await d.tab('Transactions');
+    await d.page.evaluate(() => status(''));
+    await d.page.click('[data-design="type"][data-value="' + type + '"]');
+    await d.page.evaluate(() => document.querySelectorAll('#view details').forEach(x => { x.open = true; }));
+    for (const [id, value] of Object.entries(values)) {
+        const field = d.page.locator('#' + id);
+        if (await field.evaluate(el => el.tagName === 'SELECT')) await field.selectOption({label: value});
+        else await field.fill(value);
+    }
+    await d.page.click('#txForm button.primary');
+    await d.said(said);
+}
 async function spend(d, rupees, note) {
     await d.tab('Transactions');
     await d.page.click('[data-design="type"][data-value="Spending"]');
@@ -321,7 +358,80 @@ const snapshot = d => d.page.evaluate(() => JSON.stringify(['records', 'goals', 
     await b2.page.click('.guide [data-tab="Budgets"]');
     assert.strictEqual(await b2.page.textContent('#title'), 'Budgets');
     if (process.env.RYU_SHOT) { await b2.tab('Accounts'); await b2.page.screenshot({path: process.env.RYU_SHOT}); }
-    await Promise.all([a.app.close(), b2.app.close(), c.app.close()]);
+
+    /* Cards and loans: cash, bank, card and loan figures must agree after every step. */
+    const d = await start('d');
+    await register(d, MAIL, 'Cards');
+    const figures = () => d.page.evaluate(() => ({cash: balances(db.records).cash, bank: accountsTotal(), due: cardDues(db), loan: debtsLeft(db)}));
+    const expect = async (cash, due, loan) => assert.deepStrictEqual(await figures(), {cash, bank: cash, due, loan});
+    await addEntry(d, 'Other', {mode: 'Opening balance', amount: '10000', category: 'Opening'});
+    await send(d, 'Accounts', '#accountForm', {name: 'Main bank', actual: '10000'}, 'Account added');
+    await send(d, 'Debts', 'form[data-debt="addCard"]', {cardName: 'Test card', cardOwed: '500', cardLimit: '50000', cardDay: '5'}, 'Card added');
+    await expect(1000000, 50000, 0);
+
+    await addEntry(d, 'Spending', {amount: '1200', category: 'Shopping', accountId: 'Test card (credit card)'});
+    await expect(1000000, 170000, 0);
+    const month = await d.page.evaluate(() => { const i = budgetInfo(db, nowMonth()); return [i.funding, i.actual]; });
+    assert.deepStrictEqual(month, [950000, 120000]);
+    await addEntry(d, 'Spending', {amount: '40', category: 'Food', accountId: 'Not specified', method: 'Credit card'}, 'Choose which card');
+    await expect(1000000, 170000, 0);
+
+    await send(d, 'Debts', 'form[data-debt="payCard"]', {payAmount: '1000', payFrom: 'Main bank'}, 'Payment recorded');
+    await expect(900000, 70000, 0);
+    assert.strictEqual(await d.page.evaluate(() => sum(db.records, r => r.type === 'Other' && dir(r) === 'Out') + sum(db.records, r => r.type === 'Spending') - 120000), 0);
+    await send(d, 'Debts', 'form[data-debt="payCard"]', {payAmount: '20000', payFrom: 'Main bank'}, 'Not saved');
+    await expect(900000, 70000, 0);
+
+    await send(d, 'Debts', 'form[data-debt="addLoan"]', {loanName: 'Test loan', loanOwed: '100000', loanRate: '12', loanMonths: '12', loanDay: '10'}, 'Loan added');
+    assert.strictEqual(await d.page.evaluate(() => db.debts[0].emi), 888488);
+    await expect(900000, 70000, 10000000);
+    await send(d, 'Debts', 'form[data-debt="payLoan"]', {payFrom: 'Main bank'}, 'off the loan');
+    await expect(11512, 70000, 9211512);
+    assert.strictEqual(await d.page.evaluate(() => db.records.find(r => r.category === 'Loan interest').cents), 100000);
+
+    /* A card entry opened from History stays on the card. */
+    await d.tab('History');
+    const bought = await d.page.evaluate(() => db.records.find(r => r.category === 'Shopping').id);
+    await d.page.click('summary[data-id="' + bought + '"]');
+    await d.page.click('[data-action="editTx"][data-id="' + bought + '"]');
+    await d.page.waitForSelector('#txForm');
+    assert((await d.page.inputValue('#accountId')).startsWith('card:'));
+    await d.page.fill('#amount', '1300');
+    await d.page.click('#txForm button.primary');
+    await d.said('Transaction saved');
+    await expect(11512, 80000, 9211512);
+
+    await d.tab('Debts');
+    await d.page.evaluate(() => document.querySelectorAll('#view details').forEach(x => { x.open = true; }));
+    await d.page.click('[data-remove="card"]');
+    await d.said('kept for history');
+    await d.tab('Accounts');
+    assert((await d.page.textContent('#view')).includes('The app and your accounts balance.'));
+    await d.tab('Overview');
+    assert((await d.page.textContent('#view')).includes('Card dues'));
+    console.log('PASS cards and loans: cash, bank, dues and loan agree');
+
+    /* A device on the older app cannot strip or overwrite what it does not know. */
+    const refused = await d.page.evaluate(() => { try { fromPeer({records: []}); return ''; } catch (e) { return e.message; } });
+    assert(/older version/.test(refused));
+    await d.page.evaluate(() => { fromPeer(forPeer(db)); });
+    const kept = await d.page.evaluate(() => {
+        const older = {...db, records: db.records.map(({cardId, debtId, ...r}) => r), cards: [], debts: []};
+        const merged = mergeLedgers(older, db);
+        return [merged.records.filter(r => r.cardId).length, merged.records.filter(r => r.debtId).length, merged.cards.length, merged.debts.length];
+    });
+    assert.deepStrictEqual(kept, [2, 2, 1, 1]);
+    const moved = path.join(tmp, 'cards.json');
+    await d.pick(moved);
+    await d.page.click('#accountBtn');
+    await d.page.click('#encryptedBackup');
+    await d.said('backup saved');
+    const e = await start('e');
+    await importAndLogin(e, moved);
+    assert.deepStrictEqual(await e.page.evaluate(() => [balances(db.records).cash, accountsTotal(), cardDues(db), debtsLeft(db)]), [11512, 11512, 80000, 9211512]);
+    console.log('PASS older app is refused, and a backup carries cards and loans');
+
+    await Promise.all([a.app.close(), b2.app.close(), c.app.close(), d.app.close(), e.app.close()]);
     assert.deepStrictEqual(errors, []);
     console.log('PASS no page errors');
     fs.rmSync(tmp, {recursive: true, force: true});

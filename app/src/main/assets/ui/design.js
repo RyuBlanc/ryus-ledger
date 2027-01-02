@@ -8,16 +8,17 @@ ICONS.lock = '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7
 ICONS.history = '<path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2"/>';
 ICONS.sync = '<path d="M20 7h-9a6 6 0 0 0-6 6m-1 4h9a6 6 0 0 0 6-6M17 3l4 4-4 4M7 13l-4 4 4 4"/>';
 ICONS.user = '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>';
+ICONS.card = '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h4"/>';
 ICONS.planner = '<path d="m9 11 3 3 8-8M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h9"/>';
 
 const PAGES = {
     Overview: ['Home', 'overview'], History: ['History', 'history'], Transactions: ['Add', 'plus'], Accounts: ['Accounts', 'wallet'],
     Goals: ['Goals', 'goals'], Budgets: ['Budgets', 'budgets'], Reports: ['Reports', 'spending'], Sync: ['Sync', 'sync'],
     'Export / Backup': ['Export & backup', 'export'], Account: ['Account & sharing', 'user'], Guide: ['Feature guide', 'help'],
-    Help: ['Help', 'help'], More: ['More', 'more'], Planner: ['Planner', 'planner']
+    Help: ['Help', 'help'], More: ['More', 'more'], Planner: ['Planner', 'planner'], Debts: ['Cards & loans', 'card']
 };
 const BAR = ['Overview', 'Planner', 'Transactions', 'Accounts', 'More'];
-const MENU = ['Overview', 'Planner', 'Transactions', 'History', 'Accounts', 'Goals', 'Budgets', 'Reports', 'Sync', 'Export / Backup', 'Account', 'Guide', 'Help', 'More'];
+const MENU = ['Overview', 'Planner', 'Transactions', 'History', 'Accounts', 'Debts', 'Goals', 'Budgets', 'Reports', 'Sync', 'Export / Backup', 'Account', 'Guide', 'Help', 'More'];
 const onAndroid = Boolean(window.RyuNative);
 
 let histType = 'All', histLimit = 100;
@@ -25,7 +26,6 @@ const openFolds = new Set();
 
 const page = name => button('nav', icon(PAGES[name][1]) + '<span>' + esc(PAGES[name][0]) + '</span>', 'data-tab="' + esc(name) + '"');
 const shortDay = date => new Date(date + 'T00:00:00').toLocaleDateString('en-IN', {weekday: 'short', day: 'numeric', month: 'short', year: date.slice(0, 4) === today().slice(0, 4) ? undefined : 'numeric'});
-const accountLabel = id => (db.accounts || []).find(a => a.id === id)?.name || '';
 
 function drawNav() {
     const current = BAR.includes(tab) ? tab : 'More';
@@ -38,7 +38,7 @@ function drawNav() {
 /* ---- Entries, shared by Home and History ---- */
 function entryRow(r, actions) {
     const way = dir(r), sign = way === 'In' ? '+' : way === 'Out' ? '−' : '';
-    const detail = [r.note, accountLabel(r.accountId), r.method].filter(Boolean).join(' · ');
+    const detail = [r.note, paidFrom(r), r.method].filter(Boolean).join(' · ');
     const summary = '<span class="mark ' + r.type.toLowerCase() + '">' + icon(r.type.toLowerCase()) + '</span><span class="what"><b>' + esc(r.category) + '</b><small>' + esc(detail || r.type) + '</small></span>'
         + '<span class="amt ' + (way === 'In' ? 'in' : way === 'Transfer' ? 'save' : 'out') + '">' + sign + money(r.cents) + '</span>';
     if (!actions) return '<div class="entry line">' + summary + '</div>';
@@ -51,7 +51,7 @@ function entryRow(r, actions) {
 function historyView() {
     const words = txSearch.trim().toLowerCase();
     const rows = sorted(db.records).reverse().filter(r => (histType === 'All' || r.type === histType)
-        && (!words || [r.category, r.note, r.type, r.mode, r.date, r.method, accountLabel(r.accountId), (r.cents / 100).toFixed(2)].join(' ').toLowerCase().includes(words)));
+        && (!words || [r.category, r.note, r.type, r.mode, r.date, r.method, paidFrom(r), (r.cents / 100).toFixed(2)].join(' ').toLowerCase().includes(words)));
     const days = new Map();
     for (const r of rows.slice(0, histLimit)) days.set(r.date, [...(days.get(r.date) || []), r]);
     return '<form id="searchForm" class="search"><input name="query" aria-label="Search entries" value="' + esc(txSearch) + '" placeholder="Search entries"><button class="primary">Search</button>'
@@ -75,11 +75,13 @@ function homeView() {
     const line = (label, value, extra = '') => '<div class="line"><span>' + label + '</span><strong class="' + extra + '">' + money(value) + '</strong></div>';
     return (db.records.length ? '' : '<p class="notice">Start with the money you already have: tap Add, choose Income, or Other → Opening balance.</p>')
         + '<div class="home"><section class="panel hero"><div class="label">Available cash</div><div class="big">' + money(b.cash) + '</div>'
-        + '<div class="label">Saved and invested ' + money(b.saved) + '</div></section>'
+        + '<div class="label">Saved and invested ' + money(b.saved) + '</div>'
+        + (cardDues(db) > 0 ? '<div class="label">Card dues ' + money(cardDues(db)) + ' · ' + money(b.cash - cardDues(db)) + ' left after paying them</div>' : '') + '</section>'
         + '<section class="panel"><h2>' + new Date().toLocaleString('en-IN', {month: 'long'}) + '</h2>'
         + line('Income', sum(rows, r => r.type === 'Income'), 'in') + line('Spending', sum(rows, r => r.type === 'Spending')) + line('Saving', sum(rows, r => r.type === 'Saving'), 'save')
         + '<div class="actions">' + button('nav', 'Full report', 'data-tab="Reports" class="small"') + '</div></section>'
         + todoPanel()
+        + owedPanel()
         + '<section class="panel"><h2>Accounts</h2>' + (accounts.length
             ? accounts.map(a => line(esc(a.name), accountBalance(db, a))).join('') + '<div class="actions">' + button('nav', 'Check balances', 'data-tab="Accounts" class="small"') + '</div>'
             : '<p class="fine">Add your bank accounts and cash in hand to see where your money is.</p><div class="actions">' + button('nav', 'Add accounts', 'data-tab="Accounts" class="small"') + '</div>') + '</section>'
@@ -126,7 +128,7 @@ function quickAdd() {
     label('type').hidden = true;
     label('amount').classList.add('amount');
     const repayNote = label('loanId') ? hints.shift() : null;
-    const parts = [types, label('type'), label('amount'), label('mode'), label('loanId'), repayNote, chips.childElementCount ? chips : null,
+    const parts = [types, label('type'), label('amount'), label('mode'), label('loanId'), label('cardPick'), label('debtPick'), repayNote, chips.childElementCount ? chips : null,
         label('category'), label('accountId'), when, spendingGoal ? null : goal, more, form.querySelector(':scope > .actions'), ...hints, form.querySelector('datalist')];
     form.append(...parts.filter(Boolean));
     grids.forEach(g => g.remove());
@@ -145,7 +147,7 @@ accountsView = function () {
     const names = Object.fromEntries(accounts.map(a => [a.id, a.name]));
     const total = accounts.reduce((n, a) => n + accountBalance(db, a), 0);
     const cash = balances(db.records).cash;
-    const untagged = accounts.length ? db.records.filter(r => !r.accountId && r.category !== ADJUST && (r.ct || 0) > Math.min(...accounts.map(a => a.at)) && r.date >= accounts.map(a => a.since).sort()[0]).length : 0;
+    const untagged = accounts.length ? db.records.filter(r => !r.accountId && !isCardPurchase(r) && r.category !== ADJUST && (r.ct || 0) > Math.min(...accounts.map(a => a.at)) && r.date >= accounts.map(a => a.since).sort()[0]).length : 0;
     const choices = accounts.map(a => [a.id, a.name]);
     const summary = !accounts.length
         ? '<p class="fine">Add each bank account and the cash in your pocket, with what they hold right now. Your old entries stay as they are.</p>'
@@ -173,14 +175,14 @@ accountsView = function () {
 /* ---- More and the feature guide ---- */
 function moreView() {
     const light = document.body.classList.contains('light');
-    return '<div class="menu">' + ['History', 'Goals', 'Budgets', 'Reports', 'Sync', 'Export / Backup', 'Account', 'Guide', 'Help'].map(page).join('')
+    return '<div class="menu">' + ['History', 'Debts', 'Goals', 'Budgets', 'Reports', 'Sync', 'Export / Backup', 'Account', 'Guide', 'Help'].map(page).join('')
         + '<button type="button" data-design="theme">' + icon(light ? 'moon' : 'sun') + '<span>' + (light ? 'Dark colours' : 'Light colours') + '</span></button>'
         + '<button type="button" data-design="lock">' + icon('lock') + '<span>Lock</span></button></div>';
 }
 
 const GUIDE = [
     ['Record', 'plus', [['Quick add', 'Amount, category, Save', 'Transactions'], ['Every kind of money', 'Spending, income, saving, lending, borrowing', 'Transactions'],
-        ['UPI, card, foreign', 'Open “More details” when adding', 'Transactions'], ['Your accounts', 'Bank, cash in hand, wallet, transfers', 'Accounts']]],
+        ['UPI, card, foreign', 'Open “More details” when adding', 'Transactions'], ['Your accounts', 'Bank, cash in hand, wallet, transfers', 'Accounts'], ['Cards and loans', 'Card dues, bills and EMIs', 'Debts']]],
     ['Plan', 'goals', [['Planner', 'Checklist by day, month and year', 'Planner'], ['Repeating entries', 'Rent, SIP or salary recorded in two taps', 'Planner'], ['Goals', 'Save towards something by a date', 'Goals'], ['Budgets', 'Monthly limits by category', 'Budgets'], ['Investments', 'SIP, stocks and RD you put in', 'Accounts']]],
     ['Track', 'overview', [['Home', 'Cash, accounts and this month', 'Overview'], ['History', 'Find and fix any entry', 'History'], ['Reports', 'Month and year totals', 'Reports'], ['Excel', 'Download exact dates', 'Export / Backup']]],
     ['Keep safe', 'shield', [['Encrypted account', 'Password and recovery key', 'Account'], ...(onAndroid ? [['Fingerprint unlock', 'Turn it on for each account', 'Account']] : []),

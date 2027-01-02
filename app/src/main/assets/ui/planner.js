@@ -144,7 +144,7 @@ function planForm() {
     const old = (db.plans || []).find(p => p.id === planEdit);
     const v = planDraft || (old ? {planName: old.name, planFreq: old.freq, planStart: old.start, planAmount: old.cents ? (old.cents / 100).toFixed(2) : '', planType: old.type, planCategory: old.category, planAccount: old.accountId, planMethod: old.method}
         : {planName: '', planFreq: planView, planStart: defaultStart(), planAmount: '', planType: '', planCategory: '', planAccount: '', planMethod: ''});
-    const accounts = db.accounts || [];
+    const sources = paySources(true);
     const categories = [...new Set([...db.records.map(r => r.category), ...CATEGORIES])];
     return '<form id="planForm" data-type="' + esc(v.planType) + '"><div class="grid">'
         + input('planName', 'What is it (e.g. Rent, Phone recharge, SIP)', v.planName, 'text', 'required maxlength="80"')
@@ -154,7 +154,7 @@ function planForm() {
         + select('planType', 'When it happens, record it as', PLAN_TYPES, v.planType, 'Just a reminder')
         + '</div><div class="grid money">'
         + input('planCategory', 'Category', v.planCategory, 'text', 'maxlength="80" list="planCategories"')
-        + (accounts.length ? select('planAccount', 'Account', accounts.map(a => [a.id, a.name]), v.planAccount, 'Not specified') : '')
+        + (sources.length ? select('planAccount', (db.cards || []).length ? 'Account or card' : 'Account', sources, v.planAccount, 'Not specified') : '')
         + select('planMethod', 'Paid / received by', METHODS, v.planMethod, 'Not specified')
         + '</div><datalist id="planCategories">' + categories.map(c => '<option value="' + esc(c) + '">').join('') + '</datalist>'
         + '<div class="actions"><button class="primary">' + (old ? 'Save changes' : 'Add to the list') + '</button>' + (old ? '<button type="button" data-plan="cancel">Cancel</button>' : '') + '</div></form>';
@@ -200,7 +200,7 @@ function startRecord(p, key) {
     const past = p.freq === 'day' ? due < now : due.slice(0, 7) < now.slice(0, 7);
     resetTx();
     txDraft = {date: past ? due : now, type: p.type, mode: 'Money received', source: 'Cash', goalId: '', loanId: '', category: p.category || p.name, note: p.name,
-        amount: p.cents ? (p.cents / 100).toFixed(2) : '', accountId: (db.accounts || []).some(a => a.id === p.accountId) ? p.accountId : '', method: p.method, budget: ''};
+        amount: p.cents ? (p.cents / 100).toFixed(2) : '', accountId: paySources(true).some(([id]) => id === p.accountId) ? p.accountId : '', method: p.method, budget: ''};
     nav('Transactions');
     planLink = {planId: p.id, key, name: p.name};
     render();
