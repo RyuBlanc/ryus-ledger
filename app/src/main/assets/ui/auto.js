@@ -79,8 +79,8 @@ async function autoStep() {
     if (!seen.on) return;
 
     if (seen.incoming) {
-        await autoMerge(null, seen.incoming);
-        await window.desktop.autoReply({data: db});
+        await autoMerge(null, fromPeer(seen.incoming));
+        await window.desktop.autoReply({data: forPeer(db)});
         autoNow.problem = '';
         autoNow.at = new Date().toLocaleTimeString('en-IN', {hour: 'numeric', minute: '2-digit'});
         return;
@@ -94,8 +94,8 @@ async function autoStep() {
         /* One of the two starts. The other steps in only if nothing has happened for a while. */
         if (tried.done || Date.now() < tried.after || tried.beats < (seen.me > peer.d ? 5 : 2)) continue;
         try {
-            const reply = await window.desktop.autoConnect({address: peer.address, data: db});
-            await autoMerge(reply.data, null);
+            const reply = await window.desktop.autoConnect({address: peer.address, data: forPeer(db)});
+            await autoMerge(fromPeer(reply.data), null);
             /* If the two still differ after this, do not repeat it until something changes. */
             tried.done = true;
             autoNow.problem = '';

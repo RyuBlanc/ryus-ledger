@@ -15,7 +15,7 @@ Progress notes, so work can carry on after any interruption. Started 2 Jan 2027.
 - Sync: sender marks `model: 3`. With cards, loans or assets present, data from an older app is refused.
 
 ## Progress
-- [ ] 1. Money rules, merge and sync safety (`ui/debts.js`)
+- [x] 1. Money rules, merge and sync safety (`ui/debts.js`)
 - [ ] 2. Cards & loans page, quick add, planner, history, Excel
 - [ ] 3. Net worth and calculators
 - [ ] 4. Tests, screenshots, version 5.6.0, README, GitHub build

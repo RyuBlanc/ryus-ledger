@@ -9,8 +9,8 @@ const ACC_KINDS = ['Bank account', 'Cash in hand', 'Wallet'];
 const METHODS = ['UPI', 'Cash', 'Debit card', 'Credit card', 'Net banking', 'Auto-debit', 'Cheque', 'Other'];
 const CURRENCIES = ['USD', 'EUR', 'GBP', 'AED', 'SGD', 'MYR', 'THB', 'JPY', 'AUD', 'CAD', 'CHF', 'CNY', 'LKR', 'SAR', 'QAR'];
 const CATEGORIES = ['Food', 'Snacks', 'Groceries', 'Travel', 'Fuel', 'Bills', 'Recharge', 'Shopping', 'Health', 'Entertainment', 'Family', 'Gift', 'Salary', 'Refund', 'Interest', 'Bank charges', 'SIP', 'RD', 'Stocks', 'Pension'];
-const EXTRA = ['accountId', 'method', 'fxCur', 'fxAmount', 'budget', 'ct', 'mt'];
-const LISTS = ['records', 'goals', 'budgets', 'accounts', 'transfers', 'plans', 'ticks'];
+const EXTRA = ['accountId', 'method', 'fxCur', 'fxAmount', 'budget', 'cardId', 'debtId', 'ct', 'mt'];
+const LISTS = ['records', 'goals', 'budgets', 'accounts', 'transfers', 'plans', 'ticks', 'cards', 'debts', 'assets'];
 let unchecked = false;
 
 const baseValidate = validate, baseClean = clean, baseRender = render, baseCommit = commit, baseSubmitTx = submitTx, baseResetTx = resetTx;
@@ -246,6 +246,14 @@ $('#view').addEventListener('click', e => {
 /* ---- Sync between devices ---- */
 let syncAddresses = [], syncBusy = false;
 
+/* A device still on an older version would drop cards and loans, so its ledger is not taken once you use them. */
+const MODEL = 3;
+const forPeer = data => ({...data, model: MODEL});
+function fromPeer(data) {
+    if (!(data?.model >= MODEL) && ['cards', 'debts', 'assets'].some(list => (db[list] || []).length)) throw Error('Your other device has an older version of the app. Update it first, so cards and loans are not lost.');
+    return data;
+}
+
 async function saveMerged(mine, theirs) {
     const before = db.records.length, next = mergeLedgers(mine, theirs);
     unchecked = true;
@@ -279,8 +287,8 @@ async function waitForPeer() {
         const peer = await window.desktop.syncWait();
         if (peer) {
             try {
-                await saveMerged(db, peer.data);
-                await window.desktop.syncReply({data: db});
+                await saveMerged(db, fromPeer(peer.data));
+                await window.desktop.syncReply({data: forPeer(db)});
             } catch (error) {
                 await window.desktop.syncStop();
                 throw error;
@@ -303,8 +311,8 @@ $('#view').addEventListener('submit', async e => {
     try {
         try { localStorage.setItem('syncAddress', address); } catch { /* optional */ }
         status('Connecting…');
-        const peer = await window.desktop.syncConnect({address, data: db});
-        await saveMerged(peer.data, db);
+        const peer = await window.desktop.syncConnect({address, data: forPeer(db)});
+        await saveMerged(fromPeer(peer.data), db);
     } catch (error) {
         status(error.message);
     }
