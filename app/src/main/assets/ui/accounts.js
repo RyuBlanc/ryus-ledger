@@ -10,7 +10,7 @@ const METHODS = ['UPI', 'Cash', 'Debit card', 'Credit card', 'Net banking', 'Aut
 const CURRENCIES = ['USD', 'EUR', 'GBP', 'AED', 'SGD', 'MYR', 'THB', 'JPY', 'AUD', 'CAD', 'CHF', 'CNY', 'LKR', 'SAR', 'QAR'];
 const CATEGORIES = ['Food', 'Snacks', 'Groceries', 'Travel', 'Fuel', 'Bills', 'Recharge', 'Shopping', 'Health', 'Entertainment', 'Family', 'Gift', 'Salary', 'Refund', 'Interest', 'Bank charges', 'SIP', 'RD', 'Stocks', 'Pension'];
 const EXTRA = ['accountId', 'method', 'fxCur', 'fxAmount', 'budget', 'ct', 'mt'];
-const LISTS = ['records', 'goals', 'budgets', 'accounts', 'transfers'];
+const LISTS = ['records', 'goals', 'budgets', 'accounts', 'transfers', 'plans', 'ticks'];
 let unchecked = false;
 
 const baseValidate = validate, baseClean = clean, baseRender = render, baseCommit = commit, baseSubmitTx = submitTx, baseResetTx = resetTx;
@@ -80,7 +80,7 @@ function accountBalance(data, a) {
 }
 
 commit = async function (next, msg) {
-    if (txExtra) {
+    if (txExtra && !unchecked) {
         const added = next.records.find(r => !db.records.includes(r));
         if (added) Object.assign(added, txExtra);
     }

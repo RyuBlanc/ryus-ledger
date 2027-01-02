@@ -4,7 +4,7 @@
  * remembered, and both devices reach the same result. `mine` wins exact ties.
  */
 function mergeLedgers(mine, theirs) {
-    const lists = ['records', 'goals', 'budgets', 'accounts', 'transfers'];
+    const lists = ['records', 'goals', 'budgets', 'accounts', 'transfers', 'plans', 'ticks'];
     const deleted = {...(theirs.deleted || {})};
     for (const [id, at] of Object.entries(mine.deleted || {})) deleted[id] = Math.max(at, deleted[id] || 0);
     const out = {deleted}, known = {};

@@ -161,6 +161,47 @@ const snapshot = d => d.page.evaluate(() => JSON.stringify(['records', 'goals', 
     assert.strictEqual(await c.page.evaluate(i => db.records.find(r => r.id === i).cents, chipId), 1500);
     console.log('PASS quick add, history search and edit');
 
+    /* Planner: a reminder to tick, and a repeating payment recorded from the list. */
+    await c.tab('Planner');
+    await c.page.fill('#planName', 'Call the bank');
+    await c.page.selectOption('#planFreq', 'month');
+    await c.page.click('#planForm button.primary');
+    await c.said('Added to the list');
+    await c.page.fill('#planName', 'Rent');
+    await c.page.fill('#planAmount', '100');
+    await c.page.selectOption('#planType', 'Spending');
+    await c.page.fill('#planCategory', 'Home');
+    await c.page.click('#planForm button.primary');
+    await c.said('Added to the list');
+    const before = await c.state();
+    await c.page.click('.check[aria-label="Call the bank done"]');
+    await c.said('marked done');
+    assert.deepStrictEqual([(await c.state()).n, (await c.state()).cash], [before.n, before.cash]);
+    await c.page.click('[data-plan="record"]');
+    await c.page.waitForSelector('#txForm');
+    assert.strictEqual(await c.page.inputValue('#amount'), '100.00');
+    await c.page.click('#txForm button.primary');
+    await c.said('Recorded and ticked off');
+    assert.strictEqual((await c.state()).n, before.n + 1);
+    assert.strictEqual((await c.state()).cash, before.cash - 10000);
+    assert.strictEqual(await c.page.locator('.task.done').count(), 2);
+    assert.strictEqual(await c.page.locator('[data-plan="record"]').count(), 0);
+    /* Next month starts unticked; unticking keeps the entry. */
+    await c.page.click('[data-plan="step"][data-value="1"]');
+    assert.strictEqual(await c.page.locator('.task').count(), 2);
+    assert.strictEqual(await c.page.locator('.task.done').count(), 0);
+    await c.page.click('[data-plan="step"][data-value="-1"]');
+    await c.page.click('.check[aria-label="Rent done"]');
+    await c.said('stays in History');
+    assert.strictEqual((await c.state()).n, before.n + 1);
+    /* Recording the same period twice is refused. */
+    await c.page.click('[data-plan="record"]');
+    await c.said('already recorded');
+    await c.page.click('.check[aria-label="Rent done"]');
+    await c.said('marked done');
+    for (const view of ['day', 'year', 'month']) await c.page.click('[data-plan="view"][data-value="' + view + '"]');
+    console.log('PASS planner: ticks, repeating entry recorded once, periods separate');
+
     /* A second account on the same install: add it, switch back and forth, share the file. */
     const SECOND = 'second@example.invalid';
     await c.page.click('#accountBtn');
@@ -191,6 +232,7 @@ const snapshot = d => d.page.evaluate(() => JSON.stringify(['records', 'goals', 
     await c.page.waitForSelector('#workspace:not([hidden])');
     assert.strictEqual(await c.page.evaluate(() => accountEmail), MAIL);
     assert((await c.state()).n > first.n);
+    assert.deepStrictEqual(await c.page.evaluate(() => [db.plans.length, db.ticks.length]), [2, 2]);
     console.log('PASS second account, switching and sharing');
 
     await c.page.click('#lockBtn');
@@ -215,7 +257,7 @@ const snapshot = d => d.page.evaluate(() => JSON.stringify(['records', 'goals', 
     assert(fs.statSync(xlsx).size > 5000);
     console.log('PASS reopen and Excel export');
 
-    for (const t of ['Overview', 'History', 'Transactions', 'Goals', 'Budgets', 'Reports', 'Guide', 'Help', 'Account', 'Accounts', 'Sync']) await b2.tab(t);
+    for (const t of ['Overview', 'Planner', 'History', 'Transactions', 'Goals', 'Budgets', 'Reports', 'Guide', 'Help', 'Account', 'Accounts', 'Sync']) await b2.tab(t);
     await b2.tab('Guide');
     await b2.page.click('.guide [data-tab="Budgets"]');
     assert.strictEqual(await b2.page.textContent('#title'), 'Budgets');

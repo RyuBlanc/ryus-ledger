@@ -8,15 +8,16 @@ ICONS.lock = '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7
 ICONS.history = '<path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2"/>';
 ICONS.sync = '<path d="M20 7h-9a6 6 0 0 0-6 6m-1 4h9a6 6 0 0 0 6-6M17 3l4 4-4 4M7 13l-4 4 4 4"/>';
 ICONS.user = '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>';
+ICONS.planner = '<path d="m9 11 3 3 8-8M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h9"/>';
 
 const PAGES = {
     Overview: ['Home', 'overview'], History: ['History', 'history'], Transactions: ['Add', 'plus'], Accounts: ['Accounts', 'wallet'],
     Goals: ['Goals', 'goals'], Budgets: ['Budgets', 'budgets'], Reports: ['Reports', 'spending'], Sync: ['Sync', 'sync'],
     'Export / Backup': ['Export & backup', 'export'], Account: ['Account & sharing', 'user'], Guide: ['Feature guide', 'help'],
-    Help: ['Help', 'help'], More: ['More', 'more']
+    Help: ['Help', 'help'], More: ['More', 'more'], Planner: ['Planner', 'planner']
 };
-const BAR = ['Overview', 'History', 'Transactions', 'Accounts', 'More'];
-const MENU = ['Overview', 'History', 'Transactions', 'Accounts', 'Goals', 'Budgets', 'Reports', 'Sync', 'Export / Backup', 'Account', 'Guide', 'Help', 'More'];
+const BAR = ['Overview', 'Planner', 'Transactions', 'Accounts', 'More'];
+const MENU = ['Overview', 'Planner', 'Transactions', 'History', 'Accounts', 'Goals', 'Budgets', 'Reports', 'Sync', 'Export / Backup', 'Account', 'Guide', 'Help', 'More'];
 const onAndroid = Boolean(window.RyuNative);
 
 let histType = 'All', histLimit = 100;
@@ -78,6 +79,7 @@ function homeView() {
         + '<section class="panel"><h2>' + new Date().toLocaleString('en-IN', {month: 'long'}) + '</h2>'
         + line('Income', sum(rows, r => r.type === 'Income'), 'in') + line('Spending', sum(rows, r => r.type === 'Spending')) + line('Saving', sum(rows, r => r.type === 'Saving'), 'save')
         + '<div class="actions">' + button('nav', 'Full report', 'data-tab="Reports" class="small"') + '</div></section>'
+        + todoPanel()
         + '<section class="panel"><h2>Accounts</h2>' + (accounts.length
             ? accounts.map(a => line(esc(a.name), accountBalance(db, a))).join('') + '<div class="actions">' + button('nav', 'Check balances', 'data-tab="Accounts" class="small"') + '</div>'
             : '<p class="fine">Add your bank accounts and cash in hand to see where your money is.</p><div class="actions">' + button('nav', 'Add accounts', 'data-tab="Accounts" class="small"') + '</div>') + '</section>'
@@ -171,7 +173,7 @@ accountsView = function () {
 /* ---- More and the feature guide ---- */
 function moreView() {
     const light = document.body.classList.contains('light');
-    return '<div class="menu">' + ['Goals', 'Budgets', 'Reports', 'Sync', 'Export / Backup', 'Account', 'Guide', 'Help'].map(page).join('')
+    return '<div class="menu">' + ['History', 'Goals', 'Budgets', 'Reports', 'Sync', 'Export / Backup', 'Account', 'Guide', 'Help'].map(page).join('')
         + '<button type="button" data-design="theme">' + icon(light ? 'moon' : 'sun') + '<span>' + (light ? 'Dark colours' : 'Light colours') + '</span></button>'
         + '<button type="button" data-design="lock">' + icon('lock') + '<span>Lock</span></button></div>';
 }
@@ -179,7 +181,7 @@ function moreView() {
 const GUIDE = [
     ['Record', 'plus', [['Quick add', 'Amount, category, Save', 'Transactions'], ['Every kind of money', 'Spending, income, saving, lending, borrowing', 'Transactions'],
         ['UPI, card, foreign', 'Open “More details” when adding', 'Transactions'], ['Your accounts', 'Bank, cash in hand, wallet, transfers', 'Accounts']]],
-    ['Plan', 'goals', [['Goals', 'Save towards something by a date', 'Goals'], ['Budgets', 'Monthly limits by category', 'Budgets'], ['Investments', 'SIP, stocks and RD you put in', 'Accounts']]],
+    ['Plan', 'goals', [['Planner', 'Checklist by day, month and year', 'Planner'], ['Repeating entries', 'Rent, SIP or salary recorded in two taps', 'Planner'], ['Goals', 'Save towards something by a date', 'Goals'], ['Budgets', 'Monthly limits by category', 'Budgets'], ['Investments', 'SIP, stocks and RD you put in', 'Accounts']]],
     ['Track', 'overview', [['Home', 'Cash, accounts and this month', 'Overview'], ['History', 'Find and fix any entry', 'History'], ['Reports', 'Month and year totals', 'Reports'], ['Excel', 'Download exact dates', 'Export / Backup']]],
     ['Keep safe', 'shield', [['Encrypted account', 'Password and recovery key', 'Account'], ...(onAndroid ? [['Fingerprint unlock', 'Turn it on for each account', 'Account']] : []),
         ['Back up and share', 'Save or send your locked account file', 'Account'], ['More than one account', 'Add and switch accounts', 'Account'], ['Sync devices', 'Same Wi-Fi, or a backup file', 'Sync']]]
@@ -188,7 +190,7 @@ const GUIDE = [
 function guideView() {
     return '<div class="guide">' + GUIDE.map(([title, mark, items]) => '<section class="panel"><h2><span class="mark">' + icon(mark) + '</span>' + title + '</h2>'
         + items.map(([name, text, to]) => button('nav', '<span class="what"><b>' + esc(name) + '</b><small>' + esc(text) + '</small></span>' + icon('arrow'), 'data-tab="' + to + '"')).join('') + '</section>').join('')
-        + '</div><section class="panel"><h2>How it fits together</h2><ol class="steps"><li>Record the money you have</li><li>Set budgets and goals</li><li>Add spending and saving as they happen</li><li>Check Home, reports and your account balances</li></ol></section>';
+        + '</div><section class="panel"><h2>How it fits together</h2><ol class="steps"><li>Record the money you have</li><li>Set budgets, goals and your checklist</li><li>Add spending and saving as they happen</li><li>Check Home, reports and your account balances</li></ol></section>';
 }
 
 /* ---- Accounts kept on this device ---- */
