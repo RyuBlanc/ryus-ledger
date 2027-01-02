@@ -11,17 +11,25 @@ android {
   minSdk 26
   targetSdk 35
 
-  versionCode 4
-  versionName '5.4.0'
+  versionCode 5
+  versionName '5.5.0'
   testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
   manifestPlaceholders = [appLabel: 'Ryu’s Ledger']
+ }
+
+ // GitHub builds sign with one saved key, so a newer APK installs over the last one.
+ signingConfigs {
+  debug {
+   def saved = System.getenv('RYU_DEBUG_KEYSTORE')
+   if (saved) storeFile file(saved)
+  }
  }
 
  buildTypes {
   // Installs beside an existing Ryu's Ledger, so trying it never touches old data.
   debug {
    applicationIdSuffix '.next'
-   manifestPlaceholders = [appLabel: 'Ryu Ledger 5.4']
+   manifestPlaceholders = [appLabel: 'Ryu Ledger 5.5']
   }
  }
 

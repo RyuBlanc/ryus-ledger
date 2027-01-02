@@ -1,8 +1,16 @@
-# Ryu's Ledger 5.3.0
+# Ryu's Ledger 5.5.0
+
+## 5.5.0: planner and automatic sync
+- Planner (bottom bar): a checklist by day, month and year. Ticking is only a reminder and moves no money.
+- Repeating entries: “Record” on a planner item opens the entry already filled in. The same period cannot be recorded twice.
+- Automatic sync: More → Sync, turned on for each device. Both apps must be open, signed in to the same account and on the same Wi-Fi.
+- The bottom bar is now Home, Planner, Add, Accounts, More. History is under More.
+
+Updating from a 5.4 test APK: 5.4 builds were each signed with a different key, so 5.5 will not install over them. In 5.4 save an encrypted account backup, uninstall it, install 5.5 and import the backup.
 
 ## 5.4.0: new screens and more than one account
 
-- Phone: bottom bar (Home, History, Add, Accounts, More). Wide windows: side menu.
+- Phone: bottom bar for the main pages. Wide windows: side menu.
 - Add: amount, category buttons, Save. Extra fields are under "More details".
 - Feature guide: the "?" button.
 - Several accounts on one device: Account & sharing, then "Add another account" or "Switch". The sign-in screen lists the account names and login labels on the device.
@@ -12,12 +20,14 @@
 
 ## Moving from 5.2.0 without losing data
 1. In the old app: Account → Save encrypted account backup.
-2. Install the new APK. It installs beside the old app (named "Ryu Ledger 5.4"), so the old one is untouched.
+2. Install the new APK. It installs beside the old app (named "Ryu Ledger 5.5"), so the old one is untouched.
 3. In the new app: Import encrypted account, then sign in with your usual password.
 4. Compare the balances before removing the old app.
 
 ## Sync
-Sign in to the same account on both devices, on the same Wi-Fi. Press "Wait for the other device" on one and enter its address on the other (port 47615; on Windows, allow the app on private networks). Or merge an encrypted backup file from More → Sync.
+Automatic: turn it on under More → Sync on each device. Each announces itself on the local network (UDP 47616) with a message signed by a key derived from the account key, then they merge over an encrypted connection. Nothing goes over the internet. The app stops listening when it is hidden on a phone, or locked.
+
+By hand: sign in to the same account on both devices, on the same Wi-Fi. Press "Wait for the other device" on one and enter its address on the other (port 47615; on Windows, allow the app on private networks). Or merge an encrypted backup file from More → Sync.
 
 ## PC app
 `cd desktop && npm ci && npm start`. `npm run dist` builds the Windows installer and portable exe. `npm test` runs the end-to-end checks.
