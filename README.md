@@ -1,4 +1,13 @@
-# Ryu's Ledger 5.5.0
+# Ryu's Ledger 5.6.0
+
+## 5.6.0: cards, loans, net worth and calculators
+- Cards & loans (More): add each credit card and loan once, with the amount owed today and its due day.
+- Card spending: choose the card under “Account or card”. Cash and bank do not change until you record the bill payment.
+- Loans: “Record instalment” splits the payment into the part off the loan and an estimate of the month's interest.
+- Net worth: cash, savings (amount put in), money lent and other things you own, less card dues, loans and borrowing.
+- Calculators: loan EMI, SIP, fixed deposit and recurring deposit. Estimates only; nothing is saved.
+
+Update every device. Once a ledger has a card, loan or owned item, sync with an older version is refused. Older entries marked “Credit card” already reduced your cash and stay as they are, so enter as “owed now” only what you have not yet taken off.
 
 ## 5.5.0: planner and automatic sync
 - Planner (bottom bar): a checklist by day, month and year. Ticking is only a reminder and moves no money.
@@ -20,7 +29,7 @@ Updating from a 5.4 test APK: 5.4 builds were each signed with a different key, 
 
 ## Moving from 5.2.0 without losing data
 1. In the old app: Account → Save encrypted account backup.
-2. Install the new APK. It installs beside the old app (named "Ryu Ledger 5.5"), so the old one is untouched.
+2. Install the new APK. It installs beside the old app (named "Ryu Ledger 5.6"), so the old one is untouched.
 3. In the new app: Import encrypted account, then sign in with your usual password.
 4. Compare the balances before removing the old app.
 

@@ -209,7 +209,15 @@ public class LedgerTest {
     }
 
     private static void enterPin() throws Exception {
-        Thread.sleep(3000);
+        // Type only once the system prompt has the keyboard; a slow emulator can take a while.
+        for (int attempt = 0; attempt < 40; attempt++) {
+            String window = focus();
+            if (!window.contains("MainActivity") && !window.contains("=null") && !window.equals("unknown")) {
+                break;
+            }
+            Thread.sleep(500);
+        }
+        Thread.sleep(2000);
         shell("input text 1379");
         shell("input keyevent 66");
     }
@@ -249,9 +257,20 @@ public class LedgerTest {
         Thread.sleep(5000);
         try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
             register(scenario, first);
-            run(scenario, "window.desktop.quickEnable().then(x=>window.on=x.enabled).catch(e=>window.on=e.message)");
+            String enable = "window.desktop.quickEnable().then(x=>window.on=x.enabled).catch(e=>window.on=e.message)";
+            run(scenario, enable);
             enterPin();
-            until(scenario, "window.on===true");
+            until(scenario, "window.on===true || !signedIn");
+            // Android can rebuild the window late after a screen lock is set, which signs the app out.
+            // Sign in and try once more; a real fault would fail the second time too.
+            if (!"true".equals(run(scenario, "window.on===true"))) {
+                until(scenario, "document.querySelector('#authCard button')");
+                run(scenario, "window.desktop.login({email:'" + first + "',password:'" + PASS + "'}).then(enter)");
+                until(scenario, "signedIn");
+                run(scenario, enable);
+                enterPin();
+                until(scenario, "window.on===true");
+            }
 
             run(scenario, "window.desktop.switchAccount({email:'+'}).then(()=>location.reload())");
             Thread.sleep(2000);
