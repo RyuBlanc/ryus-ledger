@@ -353,7 +353,7 @@ const snapshot = d => d.page.evaluate(() => JSON.stringify(['records', 'goals', 
     assert(fs.statSync(xlsx).size > 5000);
     console.log('PASS reopen and Excel export');
 
-    for (const t of ['Overview', 'Planner', 'History', 'Transactions', 'Goals', 'Budgets', 'Reports', 'Guide', 'Help', 'Account', 'Accounts', 'Sync']) await b2.tab(t);
+    for (const t of ['Overview', 'Planner', 'History', 'Transactions', 'Goals', 'Budgets', 'Reports', 'Guide', 'Help', 'Account', 'Accounts', 'Sync', 'Debts', 'Worth', 'Calc']) await b2.tab(t);
     await b2.tab('Guide');
     await b2.page.click('.guide [data-tab="Budgets"]');
     assert.strictEqual(await b2.page.textContent('#title'), 'Budgets');
@@ -410,6 +410,22 @@ const snapshot = d => d.page.evaluate(() => JSON.stringify(['records', 'goals', 
     await d.tab('Overview');
     assert((await d.page.textContent('#view')).includes('Card dues'));
     console.log('PASS cards and loans: cash, bank, dues and loan agree');
+
+    /* Net worth: 115.12 cash, plus gold 50000, less 800 on the card and 92115.12 on the loan. */
+    await send(d, 'Worth', 'form[data-asset=""]', {assetName: 'Gold', assetValue: '50000'}, 'Added');
+    assert.strictEqual(await d.page.evaluate(() => netWorth().net), 11512 + 5000000 - 80000 - 9211512);
+    await d.tab('Calc');
+    const result = async () => d.page.textContent('#calcResult');
+    assert((await result()).includes('10,623.52'), 'EMI: ' + await result());
+    await d.page.fill('#calc_months', '');
+    assert((await result()).includes('Fill in all three'));
+    await d.page.click('[data-calc="sip"]');
+    assert((await result()).includes('11,61,695.38'), 'SIP: ' + await result());
+    await d.page.click('[data-calc="fd"]');
+    assert((await result()).includes('1,23,143.93'), 'FD: ' + await result());
+    await d.page.click('[data-calc="rd"]');
+    assert((await result()).includes('48,000.00'), 'RD: ' + await result());
+    console.log('PASS net worth and calculators');
 
     /* A device on the older app cannot strip or overwrite what it does not know. */
     const refused = await d.page.evaluate(() => { try { fromPeer({records: []}); return ''; } catch (e) { return e.message; } });

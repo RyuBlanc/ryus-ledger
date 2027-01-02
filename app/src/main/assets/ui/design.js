@@ -8,6 +8,8 @@ ICONS.lock = '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7
 ICONS.history = '<path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2"/>';
 ICONS.sync = '<path d="M20 7h-9a6 6 0 0 0-6 6m-1 4h9a6 6 0 0 0 6-6M17 3l4 4-4 4M7 13l-4 4 4 4"/>';
 ICONS.user = '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>';
+ICONS.worth = '<path d="M3 20h18M6 20v-7m6 7V4m6 16v-10"/>';
+ICONS.calc = '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 12h.01M12 12h.01M16 12h.01M8 16h.01M12 16h.01M16 16h.01"/>';
 ICONS.card = '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h4"/>';
 ICONS.planner = '<path d="m9 11 3 3 8-8M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h9"/>';
 
@@ -15,10 +17,10 @@ const PAGES = {
     Overview: ['Home', 'overview'], History: ['History', 'history'], Transactions: ['Add', 'plus'], Accounts: ['Accounts', 'wallet'],
     Goals: ['Goals', 'goals'], Budgets: ['Budgets', 'budgets'], Reports: ['Reports', 'spending'], Sync: ['Sync', 'sync'],
     'Export / Backup': ['Export & backup', 'export'], Account: ['Account & sharing', 'user'], Guide: ['Feature guide', 'help'],
-    Help: ['Help', 'help'], More: ['More', 'more'], Planner: ['Planner', 'planner'], Debts: ['Cards & loans', 'card']
+    Help: ['Help', 'help'], More: ['More', 'more'], Planner: ['Planner', 'planner'], Debts: ['Cards & loans', 'card'], Worth: ['Net worth', 'worth'], Calc: ['Calculators', 'calc']
 };
 const BAR = ['Overview', 'Planner', 'Transactions', 'Accounts', 'More'];
-const MENU = ['Overview', 'Planner', 'Transactions', 'History', 'Accounts', 'Debts', 'Goals', 'Budgets', 'Reports', 'Sync', 'Export / Backup', 'Account', 'Guide', 'Help', 'More'];
+const MENU = ['Overview', 'Planner', 'Transactions', 'History', 'Accounts', 'Debts', 'Worth', 'Goals', 'Budgets', 'Reports', 'Calc', 'Sync', 'Export / Backup', 'Account', 'Guide', 'Help', 'More'];
 const onAndroid = Boolean(window.RyuNative);
 
 let histType = 'All', histLimit = 100;
@@ -175,7 +177,7 @@ accountsView = function () {
 /* ---- More and the feature guide ---- */
 function moreView() {
     const light = document.body.classList.contains('light');
-    return '<div class="menu">' + ['History', 'Debts', 'Goals', 'Budgets', 'Reports', 'Sync', 'Export / Backup', 'Account', 'Guide', 'Help'].map(page).join('')
+    return '<div class="menu">' + ['History', 'Debts', 'Worth', 'Goals', 'Budgets', 'Reports', 'Calc', 'Sync', 'Export / Backup', 'Account', 'Guide', 'Help'].map(page).join('')
         + '<button type="button" data-design="theme">' + icon(light ? 'moon' : 'sun') + '<span>' + (light ? 'Dark colours' : 'Light colours') + '</span></button>'
         + '<button type="button" data-design="lock">' + icon('lock') + '<span>Lock</span></button></div>';
 }
@@ -184,7 +186,7 @@ const GUIDE = [
     ['Record', 'plus', [['Quick add', 'Amount, category, Save', 'Transactions'], ['Every kind of money', 'Spending, income, saving, lending, borrowing', 'Transactions'],
         ['UPI, card, foreign', 'Open “More details” when adding', 'Transactions'], ['Your accounts', 'Bank, cash in hand, wallet, transfers', 'Accounts'], ['Cards and loans', 'Card dues, bills and EMIs', 'Debts']]],
     ['Plan', 'goals', [['Planner', 'Checklist by day, month and year', 'Planner'], ['Repeating entries', 'Rent, SIP or salary recorded in two taps', 'Planner'], ['Goals', 'Save towards something by a date', 'Goals'], ['Budgets', 'Monthly limits by category', 'Budgets'], ['Investments', 'SIP, stocks and RD you put in', 'Accounts']]],
-    ['Track', 'overview', [['Home', 'Cash, accounts and this month', 'Overview'], ['History', 'Find and fix any entry', 'History'], ['Reports', 'Month and year totals', 'Reports'], ['Excel', 'Download exact dates', 'Export / Backup']]],
+    ['Track', 'overview', [['Home', 'Cash, accounts and this month', 'Overview'], ['History', 'Find and fix any entry', 'History'], ['Reports', 'Month and year totals', 'Reports'], ['Net worth', 'What you have, less what you owe', 'Worth'], ['Calculators', 'EMI, SIP, fixed and recurring deposit', 'Calc'], ['Excel', 'Download exact dates', 'Export / Backup']]],
     ['Keep safe', 'shield', [['Encrypted account', 'Password and recovery key', 'Account'], ...(onAndroid ? [['Fingerprint unlock', 'Turn it on for each account', 'Account']] : []),
         ['Back up and share', 'Save or send your locked account file', 'Account'], ['More than one account', 'Add and switch accounts', 'Account'], ['Sync devices', 'Automatic on the same Wi-Fi, or a backup file', 'Sync']]]
 ];
