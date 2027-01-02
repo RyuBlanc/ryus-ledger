@@ -188,16 +188,30 @@ const snapshot = d => d.page.evaluate(() => JSON.stringify(['records', 'goals', 
     /* Automatic sync: switched on, the two copies bring each other up to date with no further steps. */
     const same = async () => await snapshot(a) === await snapshot(b);
     const has = (d, note) => d.page.evaluate(n => db.records.some(r => r.note === n), note);
+    /* An exchange that goes unanswered is held for 45 s and tried again 12 s later, so a step can take over
+       a minute. If one is slow, say what either side reported, so the cause can be seen in the log. */
+    const synced = async (what, check) => {
+        const started = Date.now(), troubles = new Set();
+        await until(what, async () => {
+            for (const d of [a, b]) {
+                const problem = await d.page.evaluate(() => autoNow.problem);
+                if (problem) troubles.add(d.name + ': ' + problem);
+            }
+            return check();
+        }, 150000).catch(error => { throw Error(error.message + ' ' + JSON.stringify([...troubles])); });
+        const seconds = Math.round((Date.now() - started) / 1000);
+        if (seconds > 30) console.log('SLOW', what, seconds + ' s', JSON.stringify([...troubles]));
+    };
     for (const d of [a, b]) {
         await d.tab('Sync');
         assert.strictEqual(await d.page.textContent('#autoState'), 'Off on this device.');
         await d.page.click('#autoToggle');
     }
-    await until('the first automatic sync', same);
+    await synced('the first automatic sync', same);
     assert.strictEqual((await a.state()).n, first.n + 3);
     await until('the screen to say so', async () => (await a.page.textContent('#autoState')).startsWith('Up to date with 1 other device.'));
     await spend(a, 5, 'auto from A');
-    await until('a new entry to reach B', () => has(b, 'auto from A'));
+    await synced('a new entry to reach B', () => has(b, 'auto from A'));
 
     /* What is half typed on B stays while A's entry arrives. */
     await b.tab('Transactions');
@@ -206,7 +220,7 @@ const snapshot = d => d.page.evaluate(() => JSON.stringify(['records', 'goals', 
     await b.page.fill('#note', 'half ty');
     await b.page.focus('#note');
     await spend(a, 6, 'while B types');
-    await until('the entry to arrive while typing', () => has(b, 'while B types'));
+    await synced('the entry to arrive while typing', () => has(b, 'while B types'));
     await b.page.keyboard.type('ped');
     assert.deepStrictEqual([await b.page.inputValue('#amount'), await b.page.inputValue('#note')], ['321', 'half typed']);
 
@@ -215,10 +229,10 @@ const snapshot = d => d.page.evaluate(() => JSON.stringify(['records', 'goals', 
     await b.page.click('summary[data-id="' + gone + '"]');
     await b.page.click('[data-action="deleteTx"][data-id="' + gone + '"]');
     await b.page.click('#confirmYes');
-    await until('the deletion to reach A', async () => !await has(a, 'auto from A'));
+    await synced('the deletion to reach A', async () => !await has(a, 'auto from A'));
 
     await Promise.all([spend(a, 8, 'both at once A'), spend(b, 9, 'both at once B')]);
-    await until('changes made on both at once', same);
+    await synced('changes made on both at once', same);
     assert(await has(a, 'both at once B') && await has(b, 'both at once A'));
     assert.strictEqual((await a.state()).cash, (await b.state()).cash);
 
