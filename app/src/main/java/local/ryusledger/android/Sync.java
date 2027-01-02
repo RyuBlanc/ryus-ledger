@@ -167,7 +167,7 @@ final class Sync {
         peer = null;
     }
 
-    private static void send(Socket socket, JSONObject message) throws Exception {
+    static void send(Socket socket, JSONObject message) throws Exception {
         byte[] body = message.toString().getBytes(StandardCharsets.UTF_8);
         DataOutputStream output = new DataOutputStream(socket.getOutputStream());
         output.writeInt(body.length);
@@ -175,7 +175,7 @@ final class Sync {
         output.flush();
     }
 
-    private static JSONObject receive(Socket socket) throws Exception {
+    static JSONObject receive(Socket socket) throws Exception {
         DataInputStream input = new DataInputStream(socket.getInputStream());
         int length = input.readInt();
 

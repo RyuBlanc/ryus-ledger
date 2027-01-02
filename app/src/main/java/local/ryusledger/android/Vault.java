@@ -20,6 +20,7 @@ import java.util.Map;
 import java.util.UUID;
 
 import javax.crypto.Cipher;
+import javax.crypto.Mac;
 import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
 
@@ -1132,6 +1133,18 @@ final class Vault {
   }
 
   return new JSONObject().put("data", data(vault, master));
+ }
+
+ /** Signs the short messages automatic sync sends, with a key of its own made from the account key. */
+ synchronized String mac(String text) throws Exception {
+  require();
+  Mac mac = Mac.getInstance("HmacSHA256");
+  mac.init(new SecretKeySpec(master, "HmacSHA256"));
+  byte[] key = mac.doFinal(bytes("ryu-sync-hello-v1"));
+  mac.init(new SecretKeySpec(key, "HmacSHA256"));
+  String signed = hex(mac.doFinal(bytes(text)));
+  Arrays.fill(key, (byte) 0);
+  return signed;
  }
 
  /** Encrypts a ledger for another device holding the same account. */

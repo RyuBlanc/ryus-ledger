@@ -257,7 +257,7 @@ async function saveMerged(mine, theirs) {
 }
 
 function syncView() {
-    return '<section class="panel"><h2>Sync over Wi-Fi</h2><p class="fine">Both devices must be on the same Wi-Fi and signed in to the same account. A new device first imports your encrypted account backup once. Nothing goes over the internet.</p>'
+    return '<section class="panel"><h2>Sync once by hand</h2><p class="fine">Use this if automatic sync does not find your other device. Both must be on the same Wi-Fi and signed in to the same account. A new device first imports your encrypted account backup once.</p>'
         + '<h3>1. On one device</h3><div class="actions"><button type="button" class="primary" data-accact="wait"' + (syncBusy ? ' disabled' : '') + '>' + (syncBusy ? 'Waiting…' : 'Wait for the other device') + '</button>'
         + (syncBusy ? '<button type="button" data-accact="stopSync">Stop</button>' : '') + '</div>'
         + (syncBusy ? '<p class="notice">On the other device, enter: <strong>' + esc(syncAddresses.join('  or  ') || 'this device’s IP address') + '</strong></p>' : '')

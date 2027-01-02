@@ -162,6 +162,12 @@ class Vault {
         if (v.id !== this.session.id) throw Error('This backup belongs to a different account.');
         return {data: this.data(v, this.master)};
     }
+    /* Signs the short messages automatic sync sends, with a key of its own made from the account key. */
+    mac(text) {
+        this.need();
+        const key = crypto.createHmac('sha256', this.master).update('ryu-sync-hello-v1').digest();
+        return crypto.createHmac('sha256', key).update(text).digest('hex');
+    }
     syncSeal(data) {
         this.need();
         const id = this.session.id;

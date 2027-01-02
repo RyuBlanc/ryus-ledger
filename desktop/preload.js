@@ -8,7 +8,7 @@ const call = async (method, args) => {
 };
 const api = Object.fromEntries(['register', 'login', 'recover', 'change', 'rotate', 'save', 'lock', 'encryptedBackup',
     'importAccount', 'mergeBackup', 'saveFile', 'syncInfo', 'syncWait', 'syncReply', 'syncConnect', 'syncStop',
-    'listAccounts', 'switchAccount', 'shareBackup', 'firstRun'].map(m => [m, a => call(m, a)]));
+    'listAccounts', 'switchAccount', 'shareBackup', 'firstRun', 'autoSet', 'autoPoll', 'autoConnect', 'autoReply'].map(m => [m, a => call(m, a)]));
 api.lockKeepQuick = api.forgetDevice = () => call('lock');
 api.quickStatus = async () => ({enabled: false, available: false, email: ''});
 api.touch = async () => undefined;

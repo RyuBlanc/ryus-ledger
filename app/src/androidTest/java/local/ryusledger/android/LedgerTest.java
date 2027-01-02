@@ -22,6 +22,8 @@ import org.junit.runner.RunWith;
 
 import java.io.File;
 import java.io.InputStream;
+import java.net.InetSocketAddress;
+import java.util.Collections;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -94,6 +96,31 @@ public class LedgerTest {
         assertEquals(5, reply.getJSONObject("data").getJSONArray("records").length());
     }
 
+    /** The phone finds the PC from its signed hello, then syncs with no address typed in. */
+    @Test
+    public void findsThePcAndSyncsByItself() throws Exception {
+        Vault phone = fresh();
+        JSONObject data = signedIn(phone, fixture()).getJSONObject("data");
+        AutoSync auto = new AutoSync(phone, "0000-phone", AutoSync.PORT,
+                Collections.singletonList(new InetSocketAddress("10.0.2.2", 47701)));
+
+        try {
+            JSONArray peers = new JSONArray();
+
+            for (int attempt = 0; attempt < 60 && peers.length() == 0; attempt++) {
+                peers = auto.poll("phone").getJSONArray("peers");
+                Thread.sleep(1000);
+            }
+
+            assertEquals("The PC did not answer", 1, peers.length());
+            JSONObject reply = auto.connect(
+                    peers.getJSONObject(0).getString("address"), withEntry(data, "from-android-auto"));
+            assertTrue(reply.getJSONObject("data").toString().contains("from-pc-auto"));
+        } finally {
+            auto.stop();
+        }
+    }
+
     private static String run(ActivityScenario<MainActivity> scenario, String script) throws Exception {
         CountDownLatch done = new CountDownLatch(1);
         String[] result = {null};
@@ -135,6 +162,13 @@ public class LedgerTest {
             run(scenario, "nav('Sync')");
             run(scenario, "window.desktop.syncInfo().then(x=>window.found=Array.isArray(x))");
             until(scenario, "window.found");
+
+            // Automatic sync starts listening and stops again from its switch.
+            until(scenario, "document.querySelector('#autoToggle')");
+            run(scenario, "document.querySelector('#autoToggle').click()");
+            until(scenario, "document.querySelector('#autoState').textContent.indexOf('On. Looking')===0");
+            run(scenario, "document.querySelector('#autoToggle').click()");
+            until(scenario, "document.querySelector('#autoState').textContent==='Off on this device.'");
 
             // Share builds the file link and opens Android's share sheet.
             run(scenario, "window.desktop.shareBackup().then(x=>window.shared=x).catch(e=>window.shared=e.message)");

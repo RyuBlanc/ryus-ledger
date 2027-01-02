@@ -2,9 +2,11 @@ package local.ryusledger.android;
 
 import android.app.AlertDialog;
 import android.content.ClipData;
+import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.net.Uri;
+import android.net.wifi.WifiManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
@@ -38,6 +40,7 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.security.SecureRandom;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.concurrent.ExecutorService;
@@ -77,6 +80,8 @@ public final class MainActivity extends FragmentActivity {
     private WebView web;
     private Vault vault;
     private Sync sync;
+    private AutoSync auto;
+    private WifiManager.MulticastLock hearing;
     private final ExecutorService network =
             Executors.newCachedThreadPool();
     private QuickUnlockStore quickUnlockStore;
@@ -94,11 +99,11 @@ public final class MainActivity extends FragmentActivity {
             new Handler(Looper.getMainLooper());
 
     private boolean picker;
-    private boolean background;
+    private volatile boolean background;
     private boolean webReady;
     private boolean biometricShowing;
-    private boolean sessionOpen;
-    private boolean requireAuthenticationOnResume;
+    private volatile boolean sessionOpen;
+    private volatile boolean requireAuthenticationOnResume;
 
     private String pendingId;
     private byte[] pendingBytes;
@@ -130,6 +135,13 @@ public final class MainActivity extends FragmentActivity {
         ui = getSharedPreferences("ryus_ledger_ui", MODE_PRIVATE);
 
         sync = new Sync(vault);
+        auto = new AutoSync(vault, deviceId());
+
+        WifiManager wifi = (WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+        if (wifi != null) {
+            hearing = wifi.createMulticastLock("ryus-ledger");
+            hearing.setReferenceCounted(false);
+        }
 
         setupWebView();
 
@@ -384,6 +396,7 @@ public final class MainActivity extends FragmentActivity {
 
         worker.execute(
                 () -> {
+                    stopAutoSync();
                     vault.lock();
                     sessionOpen = false;
 
@@ -500,6 +513,44 @@ public final class MainActivity extends FragmentActivity {
     /** The account last signed in or chosen on the sign-in screen; "+" while adding one. */
     private String selectedEmail() {
         return ui.getString("selected", quickUnlockStore.originalEmail());
+    }
+
+    /** A random name for this install, used to tell devices apart while syncing. */
+    private String deviceId() {
+        String id = ui.getString("device_id", "");
+
+        if (id.isEmpty()) {
+            byte[] random = new byte[8];
+            new SecureRandom().nextBytes(random);
+            id = Vault.hex(random);
+            ui.edit().putString("device_id", id).apply();
+        }
+
+        return id;
+    }
+
+    private synchronized void stopAutoSync() {
+        auto.stop();
+
+        if (hearing != null && hearing.isHeld()) {
+            hearing.release();
+        }
+    }
+
+    /** One beat of automatic sync. Nothing listens while the app is hidden or locked. */
+    private synchronized JSONObject autoPoll(String state) throws Exception {
+        if (background || !sessionOpen || requireAuthenticationOnResume
+                || !ui.getBoolean("auto:" + sessionEmail, false)) {
+            return new JSONObject()
+                    .put("on", sessionOpen && ui.getBoolean("auto:" + sessionEmail, false))
+                    .put("peers", new org.json.JSONArray());
+        }
+
+        if (hearing != null && !hearing.isHeld()) {
+            hearing.acquire();
+        }
+
+        return auto.poll(state).put("on", true);
     }
 
     private void select(String email) {
@@ -930,6 +981,7 @@ public final class MainActivity extends FragmentActivity {
 
         worker.execute(
                 () -> {
+                    stopAutoSync();
                     vault.lock();
                     sessionOpen = false;
 
@@ -966,6 +1018,7 @@ public final class MainActivity extends FragmentActivity {
             return;
         }
 
+        stopAutoSync();
         hideProtectedContent();
 
         /*
@@ -1039,6 +1092,7 @@ public final class MainActivity extends FragmentActivity {
 
         worker.shutdown();
         sync.stop();
+        stopAutoSync();
         network.shutdown();
 
         if (upload != null) {
@@ -1139,6 +1193,13 @@ public final class MainActivity extends FragmentActivity {
                 return;
             }
 
+            if ("autoPoll".equals(method)
+                    || "autoConnect".equals(method)
+                    || "autoReply".equals(method)) {
+                network.execute(() -> runAutoSync(id, method, raw));
+                return;
+            }
+
             if ("syncStop".equals(method)) {
                 sync.stop();
                 reply(id, true, null);
@@ -1196,6 +1257,7 @@ public final class MainActivity extends FragmentActivity {
                                 case "lock":
                                 case "lockKeepQuick":
                                     sync.stop();
+                                    stopAutoSync();
                                     vault.lock();
                                     sessionOpen = false;
                                     output = true;
@@ -1203,6 +1265,7 @@ public final class MainActivity extends FragmentActivity {
 
                                 case "forgetDevice":
                                     sync.stop();
+                                    stopAutoSync();
                                     vault.lock();
                                     sessionOpen = false;
                                     quickUnlockStore.forget(sessionEmail);
@@ -1219,9 +1282,18 @@ public final class MainActivity extends FragmentActivity {
 
                                 case "switchAccount":
                                     sync.stop();
+                                    stopAutoSync();
                                     vault.lock();
                                     sessionOpen = false;
                                     select(arguments.optString("email"));
+                                    output = true;
+                                    break;
+
+                                case "autoSet":
+                                    ui.edit().putBoolean("auto:" + sessionEmail, arguments.optBoolean("on")).apply();
+                                    if (!arguments.optBoolean("on")) {
+                                        stopAutoSync();
+                                    }
                                     output = true;
                                     break;
 
@@ -1439,6 +1511,30 @@ public final class MainActivity extends FragmentActivity {
 
         } catch (Exception error) {
             reply(id, null, "Cannot share the file.");
+        }
+    }
+
+    private void runAutoSync(String id, String method, String raw) {
+        try {
+            JSONObject arguments = new JSONObject(raw);
+            Object output;
+
+            if ("autoPoll".equals(method)) {
+                output = autoPoll(arguments.getString("state"));
+            } else if ("autoReply".equals(method)) {
+                auto.reply(arguments.getJSONObject("data"));
+                output = true;
+            } else {
+                output = auto.connect(
+                        arguments.getString("address"),
+                        arguments.getJSONObject("data")
+                );
+            }
+
+            reply(id, output, null);
+
+        } catch (Exception error) {
+            reply(id, null, safeMessage(error));
         }
     }
 

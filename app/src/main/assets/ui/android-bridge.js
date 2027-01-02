@@ -61,7 +61,8 @@
                 'importAccount',
                 'mergeBackup',
                 'syncWait',
-                'syncConnect'
+                'syncConnect',
+                'autoConnect'
             ].includes(method);
 
             const timeout = window.setTimeout(() => {
@@ -318,6 +319,10 @@
         syncReply: argumentsObject => call('syncReply', argumentsObject),
         syncConnect: argumentsObject => call('syncConnect', argumentsObject),
         syncStop: () => call('syncStop'),
+        autoSet: argumentsObject => call('autoSet', argumentsObject),
+        autoPoll: argumentsObject => call('autoPoll', argumentsObject),
+        autoConnect: argumentsObject => call('autoConnect', argumentsObject),
+        autoReply: argumentsObject => call('autoReply', argumentsObject),
 
         touch: () =>
             call('touch').catch(() => undefined),

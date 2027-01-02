@@ -82,4 +82,4 @@ class Sync {
         } finally { socket.destroy(); }
     }
 }
-module.exports = {Sync};
+module.exports = {Sync, send, receive};

@@ -22,8 +22,18 @@ function oldBackup() {
 }
 
 const errors = [];
+/* Copies on one computer cannot broadcast to each other, so a and b are told where the other listens. */
+const NEAR = {a: {RYU_SYNC_UDP: '47801', RYU_SYNC_TARGET: '127.0.0.1:47802'}, b: {RYU_SYNC_UDP: '47802', RYU_SYNC_TARGET: '127.0.0.1:47801'}};
+async function until(what, check, ms = 60000) {
+    for (const end = Date.now() + ms; Date.now() < end;) {
+        if (await check()) return;
+        await new Promise(done => setTimeout(done, 400));
+    }
+    throw Error('Timed out waiting for ' + what);
+}
 async function start(name) {
-    const app = await _electron.launch(process.env.RYU_EXE ? {executablePath: process.env.RYU_EXE, args: ['--user-data-dir=' + path.join(tmp, name)]} : {args: [root, '--user-data-dir=' + path.join(tmp, name), '--no-sandbox']});
+    const env = {...process.env, ...NEAR[name]};
+    const app = await _electron.launch(process.env.RYU_EXE ? {executablePath: process.env.RYU_EXE, args: ['--user-data-dir=' + path.join(tmp, name)], env} : {args: [root, '--user-data-dir=' + path.join(tmp, name), '--no-sandbox'], env});
     const page = await app.firstWindow();
     page.on('pageerror', e => errors.push(name + ': ' + e.message));
     await page.waitForSelector('#authCard button');
@@ -137,6 +147,55 @@ const snapshot = d => d.page.evaluate(() => JSON.stringify(['records', 'goals', 
     await b.said('Sync complete');
     assert.strictEqual((await b.state()).n, first.n + 3);
     console.log('PASS merging an encrypted backup file');
+
+    /* Automatic sync: switched on, the two copies bring each other up to date with no further steps. */
+    const same = async () => await snapshot(a) === await snapshot(b);
+    const has = (d, note) => d.page.evaluate(n => db.records.some(r => r.note === n), note);
+    for (const d of [a, b]) {
+        await d.tab('Sync');
+        assert.strictEqual(await d.page.textContent('#autoState'), 'Off on this device.');
+        await d.page.click('#autoToggle');
+    }
+    await until('the first automatic sync', same);
+    assert.strictEqual((await a.state()).n, first.n + 3);
+    await until('the screen to say so', async () => (await a.page.textContent('#autoState')).startsWith('Up to date with 1 other device.'));
+    await spend(a, 5, 'auto from A');
+    await until('a new entry to reach B', () => has(b, 'auto from A'));
+
+    /* What is half typed on B stays while A's entry arrives. */
+    await b.tab('Transactions');
+    await b.page.click('[data-design="type"][data-value="Spending"]');
+    await b.page.fill('#amount', '321');
+    await b.page.fill('#note', 'half ty');
+    await b.page.focus('#note');
+    await spend(a, 6, 'while B types');
+    await until('the entry to arrive while typing', () => has(b, 'while B types'));
+    await b.page.keyboard.type('ped');
+    assert.deepStrictEqual([await b.page.inputValue('#amount'), await b.page.inputValue('#note')], ['321', 'half typed']);
+
+    await b.tab('History');
+    const gone = await b.page.evaluate(() => db.records.find(r => r.note === 'auto from A').id);
+    await b.page.click('summary[data-id="' + gone + '"]');
+    await b.page.click('[data-action="deleteTx"][data-id="' + gone + '"]');
+    await b.page.click('#confirmYes');
+    await until('the deletion to reach A', async () => !await has(a, 'auto from A'));
+
+    await Promise.all([spend(a, 8, 'both at once A'), spend(b, 9, 'both at once B')]);
+    await until('changes made on both at once', same);
+    assert(await has(a, 'both at once B') && await has(b, 'both at once A'));
+    assert.strictEqual((await a.state()).cash, (await b.state()).cash);
+
+    /* Once in step, nothing more is written. */
+    await new Promise(done => setTimeout(done, 7000));
+    const quiet = await Promise.all([a, b].map(d => d.page.evaluate(() => revision)));
+    await new Promise(done => setTimeout(done, 10000));
+    assert.deepStrictEqual(await Promise.all([a, b].map(d => d.page.evaluate(() => revision))), quiet);
+    for (const d of [a, b]) {
+        await d.tab('Sync');
+        await d.page.click('#autoToggle');
+        await until('automatic sync to switch off', async () => await d.page.textContent('#autoState') === 'Off on this device.');
+    }
+    console.log('PASS automatic sync: new, deleted and simultaneous changes, typing kept, then quiet');
 
     /* Quick add from a category chip, then search for it and change the amount. */
     await c.tab('Transactions');

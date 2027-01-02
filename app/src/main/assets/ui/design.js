@@ -184,7 +184,7 @@ const GUIDE = [
     ['Plan', 'goals', [['Planner', 'Checklist by day, month and year', 'Planner'], ['Repeating entries', 'Rent, SIP or salary recorded in two taps', 'Planner'], ['Goals', 'Save towards something by a date', 'Goals'], ['Budgets', 'Monthly limits by category', 'Budgets'], ['Investments', 'SIP, stocks and RD you put in', 'Accounts']]],
     ['Track', 'overview', [['Home', 'Cash, accounts and this month', 'Overview'], ['History', 'Find and fix any entry', 'History'], ['Reports', 'Month and year totals', 'Reports'], ['Excel', 'Download exact dates', 'Export / Backup']]],
     ['Keep safe', 'shield', [['Encrypted account', 'Password and recovery key', 'Account'], ...(onAndroid ? [['Fingerprint unlock', 'Turn it on for each account', 'Account']] : []),
-        ['Back up and share', 'Save or send your locked account file', 'Account'], ['More than one account', 'Add and switch accounts', 'Account'], ['Sync devices', 'Same Wi-Fi, or a backup file', 'Sync']]]
+        ['Back up and share', 'Save or send your locked account file', 'Account'], ['More than one account', 'Add and switch accounts', 'Account'], ['Sync devices', 'Automatic on the same Wi-Fi, or a backup file', 'Sync']]]
 ];
 
 function guideView() {
