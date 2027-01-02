@@ -18,7 +18,7 @@
   },
   "build": {
     "appId": "local.ryusledger.desktop",
-    "files": ["main.js", "preload.js", "vault.js", "sync.js", "ui/**"],
+    "files": ["main.js", "preload.js", "vault.js", "sync.js", "autosync.js", "ui/**"],
     "win": {"artifactName": "Ryus-Ledger-${version}-${target}.${ext}"},
     "nsis": {"oneClick": false, "allowToChangeInstallationDirectory": true, "artifactName": "Ryus-Ledger-${version}-setup.${ext}"},
     "portable": {"artifactName": "Ryus-Ledger-${version}-portable.${ext}"}
