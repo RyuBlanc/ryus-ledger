@@ -369,6 +369,13 @@ const snapshot = d => d.page.evaluate(() => JSON.stringify(['records', 'goals', 
     await send(d, 'Debts', 'form[data-debt="addCard"]', {cardName: 'Test card', cardOwed: '500', cardLimit: '50000', cardDay: '5'}, 'Card added');
     await expect(1000000, 50000, 0);
 
+    await d.tab('Transactions');
+    await d.page.click('[data-design="type"][data-value="Spending"]');
+    const note = () => d.page.locator('#txForm .actions + p.fine').textContent();
+    await d.page.selectOption('#accountId', {label: 'Test card (credit card)'});
+    assert.match(await note(), /until you pay the card bill/);
+    await d.page.selectOption('#accountId', {label: 'Not specified'});
+    assert.match(await note(), /Available cash decreases/);
     await addEntry(d, 'Spending', {amount: '1200', category: 'Shopping', accountId: 'Test card (credit card)'});
     await expect(1000000, 170000, 0);
     const month = await d.page.evaluate(() => { const i = budgetInfo(db, nowMonth()); return [i.funding, i.actual]; });

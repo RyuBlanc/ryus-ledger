@@ -250,8 +250,18 @@ $('#view').addEventListener('click', e => {
     confirmAction('Remove it?', 'No entries use it.', () => commit({...db, [list]: db[list].filter(x => x.id !== id)}, 'Removed.'));
 });
 
+/* The note under Save has to say that a card purchase takes no cash yet. */
+function cardNote() {
+    const pick = $('#txForm [name="accountId"]'), note = $('#txForm .actions')?.nextElementSibling;
+    if (!pick || !note?.matches('p.fine')) return;
+    note.dataset.cash ||= note.textContent;
+    note.textContent = pick.value.startsWith('card:') ? 'Your cash stays the same until you pay the card bill. The purchase still counts in this month’s budget.' : note.dataset.cash;
+}
+$('#view').addEventListener('change', e => { if (e.target.name === 'accountId') cardNote(); });
+
 const debtsRender = render;
 render = function () {
     debtsRender();
     if (tab === 'Debts') $('#view').innerHTML = debtsView();
+    if (tab === 'Transactions') cardNote();
 };
